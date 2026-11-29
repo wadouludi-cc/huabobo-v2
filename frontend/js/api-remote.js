@@ -385,6 +385,9 @@
         fd.append('publish', payload.publish ? '1' : '0');
         fd.append('workType', isAr ? 'ar_snapshot' : 'model');
         if (payload.id) fd.append('id', payload.id);
+        if (payload.requirement !== undefined && payload.requirement !== null) {
+          fd.append('requirement', String(payload.requirement));
+        }
         fd.append('cover', file, filename);
         fd.append('image', image);
         if (studioJson) fd.append('studio', studioJson);
@@ -424,7 +427,8 @@
           desc: payload.desc || '',
           publish: !!payload.publish,
           workType: payload.workType === 'ar_snapshot' ? 'ar_snapshot' : 'model',
-          studio: payload.studio || null
+          studio: payload.studio || null,
+          requirement: payload.requirement
         }
       });
     })

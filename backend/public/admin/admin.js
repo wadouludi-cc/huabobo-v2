@@ -3581,7 +3581,7 @@
       '<dt>收货地址</dt><dd>' + addressHtml + '</dd>' +
       '<dt>手艺人</dt><dd>' + escapeHtml(o.artisanName || '—') + '</dd>' +
       '<dt>推送时间</dt><dd>' + escapeHtml(o.createdAt || '') + '</dd>' +
-      '<dt>备注</dt><dd>' + escapeHtml(o.note || '—') + '</dd>' +
+      '<dt>备注</dt><dd class="order-note-text">' + escapeHtml(o.note || '—') + '</dd>' +
       '<dt>当前状态</dt><dd><span class="order-status-tag is-' + escapeHtml(o.status) + '">' +
       escapeHtml(o.statusLabel || orderStatusLabel(o.status)) + '</span></dd>' +
       '</dl>' +

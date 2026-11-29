@@ -1812,6 +1812,13 @@ function saveModelDraft() {
   openSaveDialog();
 }
 
+/** 「新增作品」带来的定制需求：编辑旧作品时不带，避免覆盖作品原有需求 */
+function currentWorkRequirement() {
+  if (typeof ZJS !== 'undefined' && ZJS.getQuery && ZJS.getQuery('edit')) return undefined;
+  const brief = readStudioBrief();
+  return brief && brief.text ? brief.text : undefined;
+}
+
 async function confirmSaveDraft() {
   if (typeof Api === 'undefined' || !Api.saveStudioWork) return;
   const els = getSaveDialogEls();
@@ -1837,7 +1844,8 @@ async function confirmSaveDraft() {
       tag: '草稿',
       desc: '工作台保存的 DIY 面塑模型，可继续编辑或分享到展厅。',
       publish: false,
-      studio: getStudioSnapshot()
+      studio: getStudioSnapshot(),
+      requirement: currentWorkRequirement()
     });
     if (res.ok) {
       lastSavedWorkId = res.workId;
@@ -1885,7 +1893,8 @@ async function confirmShareToGallery() {
       tag: 'DIY体验',
       desc: desc,
       publish: true,
-      studio: getStudioSnapshot()
+      studio: getStudioSnapshot(),
+      requirement: currentWorkRequirement()
     });
     if (res.ok) {
       lastSavedWorkId = res.workId;

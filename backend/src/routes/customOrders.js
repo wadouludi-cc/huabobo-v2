@@ -46,7 +46,7 @@ router.post(
     const { customOrders, works, artisans } = dbm.schema;
     const workId = String((req.body && req.body.workId) || '').trim();
     const artisanId = String((req.body && req.body.artisanId) || '').trim();
-    const note = String((req.body && req.body.note) || '').trim().slice(0, 500);
+    const bodyNote = String((req.body && req.body.note) || '').trim();
 
     if (!workId || !artisanId) {
       return res.status(400).json({ ok: false, message: '缺少作品或手艺人信息' });
@@ -59,6 +59,8 @@ router.post(
     if (String(workRows[0].userId) !== String(req.userId)) {
       return res.status(403).json({ ok: false, message: '只能为自己的作品发起定制' });
     }
+    /* 备注优先用请求里的说明，否则用用户在「新增作品」里写的定制需求快照 */
+    const note = (bodyNote || String(workRows[0].requirement || '').trim()).slice(0, 500);
 
     const artisanRows = await dbm.db.select().from(artisans).where(eq(artisans.id, artisanId)).limit(1);
     const artisanName = artisanRows.length

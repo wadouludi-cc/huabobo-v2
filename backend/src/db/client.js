@@ -111,6 +111,7 @@ async function connectDb() {
     }
     try {
       await pgPool.query("ALTER TABLE works ADD COLUMN IF NOT EXISTS studio TEXT DEFAULT ''");
+      await pgPool.query("ALTER TABLE works ADD COLUMN IF NOT EXISTS requirement TEXT DEFAULT '' NOT NULL");
       await pgPool.query("ALTER TABLE studio_models ADD COLUMN IF NOT EXISTS category_ids TEXT DEFAULT '[]'");
       await pgPool.query("CREATE TABLE IF NOT EXISTS print_orders (id TEXT PRIMARY KEY NOT NULL, work_id TEXT DEFAULT '' NOT NULL, user_id TEXT DEFAULT '' NOT NULL, contact TEXT DEFAULT '' NOT NULL, note TEXT DEFAULT '' NOT NULL, status TEXT DEFAULT 'pending' NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL)");
       await pgPool.query("ALTER TABLE print_orders ADD COLUMN IF NOT EXISTS ship_name TEXT DEFAULT '' NOT NULL");
@@ -160,6 +161,8 @@ async function connectDb() {
       var cols = sqliteHandle.prepare('PRAGMA table_info(works)').all();
       var hasStudio = (cols || []).some(function (c) { return c && c.name === 'studio'; });
       if (!hasStudio) sqliteHandle.exec("ALTER TABLE works ADD COLUMN studio TEXT DEFAULT ''");
+      var hasRequirement = (cols || []).some(function (c) { return c && c.name === 'requirement'; });
+      if (!hasRequirement) sqliteHandle.exec("ALTER TABLE works ADD COLUMN requirement TEXT DEFAULT '' NOT NULL");
       var mcols = sqliteHandle.prepare('PRAGMA table_info(studio_models)').all();
       var hasCatIds = (mcols || []).some(function (c) { return c && (c.name === 'category_ids' || c.name === 'categoryIds'); });
       if (!hasCatIds) sqliteHandle.exec("ALTER TABLE studio_models ADD COLUMN category_ids TEXT DEFAULT '[]'");

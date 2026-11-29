@@ -520,6 +520,10 @@
         });
       }
 
+      var prev = db.works.find(function (w) {
+        return w.id === (payload.id || '');
+      });
+
       var work = {
         id: payload.id || 'w_diy_' + Date.now(),
         userId: userId,
@@ -530,7 +534,11 @@
         publishedAt: payload.publish ? new Date().toISOString().slice(0, 10) : '',
         status: payload.publish ? 'published' : 'draft',
         workType: payload.workType === 'ar_snapshot' ? 'ar_snapshot' : 'model',
-        studio: payload.studio || null
+        studio: payload.studio || null,
+        requirement:
+          payload.requirement !== undefined
+            ? String(payload.requirement || '').slice(0, 500)
+            : (prev && prev.requirement) || ''
       };
 
       var idx = db.works.findIndex(function (w) {

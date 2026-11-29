@@ -99,6 +99,11 @@ async function saveWorkFromRequest(req) {
     status: publish ? 'published' : 'draft',
     studio: normalizeStudioInput(body.studio)
   };
+  /* 定制需求：从「我的 → 新增作品」带进工作台的那段文字，下单时快照进订单备注 */
+  const requirement =
+    body.requirement === undefined || body.requirement === null
+      ? null
+      : String(body.requirement).trim().slice(0, 500);
 
   let imagePath = '';
   if (req.file && req.file.filename) {
@@ -134,6 +139,8 @@ async function saveWorkFromRequest(req) {
       if (body.workType) patch.workType = payload.workType;
       // null/undefined 表示客户端没带快照（例如从“我的”页分享）：保留原快照，只有带了真实值才覆盖
       if (body.studio !== undefined && body.studio !== null) patch.studio = payload.studio;
+      // 需求同理：没带就保留原值，避免编辑旧作品时把需求清空
+      if (requirement !== null) patch.requirement = requirement;
       if (publish && !doc.publishedAt) patch.publishedAt = nowMs();
       if (imagePath) {
         patch.image =
@@ -156,6 +163,7 @@ async function saveWorkFromRequest(req) {
       workType: payload.workType,
       publishedAt: payload.publishedAt,
       studio: payload.studio || '',
+      requirement: requirement || '',
       image: '',
       createdAt: now,
       updatedAt: now
@@ -266,6 +274,7 @@ router.get(
         status: works.status,
         workType: works.workType,
         studio: works.studio,
+        requirement: works.requirement,
         createdAt: works.createdAt,
         authorId: users.id,
         authorName: users.nickname
@@ -278,7 +287,10 @@ router.get(
     if (!w) return res.status(404).json({ ok: false, message: '作品不存在' });
     const viewerId = getOptionalUserId(req);
     const isOwner = viewerId && w.authorId && viewerId === w.authorId;
-    res.json({ ok: true, data: mapWorkRow(w, !!isOwner) });
+    const data = mapWorkRow(w, !!isOwner);
+    /* 定制需求是给作者和订单用的，不对外公开 */
+    if (isOwner) data.requirement = w.requirement || '';
+    res.json({ ok: true, data: data });
   })
 );
 

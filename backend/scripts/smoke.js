@@ -443,13 +443,20 @@ async function req(method, path, body, token) {
     check('deleted print order 404 on repeat', r.status === 404, r);
   }
 
-  // 定制订单：后台删除后用户「我的」页面同步移除
-  r = await req('POST', '/api/works', { title: 'CI定制作品' }, utoken);
+  // 定制订单：后台删除后用户「我的」页面同步移除；作品需求带入订单备注
+  const workRequirement = '想做一个寿桃主题的花饽饽，红金配色，加两只小喜鹊';
+  r = await req('POST', '/api/works', { title: 'CI定制作品', requirement: workRequirement }, utoken);
   const cwid = r.data.data && r.data.data.id;
   r = await req('POST', '/api/custom-orders', { workId: cwid, artisanId: aid }, utoken);
   check('custom order 201', r.status === 201 && !!(r.data.data && r.data.data.id), r);
   const coid = r.data.data && r.data.data.id;
   if (coid) {
+    r = await req('GET', '/api/admin/custom-orders/' + coid, undefined, token);
+    check(
+      'order note carries work requirement',
+      r.status === 200 && r.data.data && r.data.data.note === workRequirement,
+      r.data
+    );
     r = await req('GET', '/api/custom-orders/mine', undefined, utoken);
     check(
       'my custom orders 200 includes new order',

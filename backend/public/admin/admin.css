@@ -1139,6 +1139,10 @@ body.admin-auth .app {
 }
 .order-info-list dt { color: var(--ink-soft); }
 .order-info-list dd { word-break: break-all; }
+.order-info-list dd.order-note-text {
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
 
 .order-status-actions {
   display: flex;

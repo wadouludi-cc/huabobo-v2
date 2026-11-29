@@ -31,6 +31,7 @@ const works = pgTable('works', {
   status: text('status').notNull().default('draft'),
   workType: text('work_type').notNull().default('model'),
   studio: text('studio').notNull().default(''),
+  requirement: text('requirement').notNull().default(''),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
   updatedAt: bigint('updated_at', { mode: 'number' }).notNull()
 }, (t) => [index('works_status_published_idx').on(t.status, t.publishedAt)]);
