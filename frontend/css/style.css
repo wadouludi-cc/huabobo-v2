@@ -2111,11 +2111,109 @@ a.gallery-item:hover,
   box-sizing: border-box;
 }
 
+.profile-dialog__input:focus {
+  outline: none;
+  border-color: rgba(196, 30, 58, 0.55);
+  box-shadow: 0 0 0 3px rgba(196, 30, 58, 0.1);
+}
+
 .profile-dialog__actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 8px;
+}
+
+/* —— 「我的 DIY 作品集」标题行 + 新增作品 —— */
+.profile-works-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 8px 0 18px;
+}
+
+.profile-works-head .section-title {
+  margin-bottom: 0;
+}
+
+.profile-new-work-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.profile-new-work-btn::before {
+  content: '+';
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* —— 新增作品：需求填写弹窗 —— */
+.profile-brief-dialog__panel {
+  width: min(520px, 100%);
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+.profile-brief-dialog__panel .profile-dialog__input {
+  resize: vertical;
+  min-height: 110px;
+  line-height: 1.6;
+}
+
+.profile-brief-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.profile-brief-chip {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.profile-brief-chip:hover {
+  border-color: rgba(196, 30, 58, 0.45);
+  color: var(--primary);
+}
+
+.profile-brief-chip.is-active {
+  border-color: var(--primary);
+  background: rgba(196, 30, 58, 0.08);
+  color: var(--primary);
+}
+
+.profile-brief-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+  margin-bottom: 14px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.profile-brief-error {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.profile-brief-count b {
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .author-work-card img.is-fallback-thumb {

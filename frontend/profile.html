@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户主页 — 指间塑</title>
-  <link rel="stylesheet" href="css/style.css?v=20261121c">
+  <link rel="stylesheet" href="css/style.css?v=20261129">
 </head>
 <body>
   <header class="site-header">
@@ -66,6 +66,41 @@
     </div>
   </div>
 
+  <div id="profile-brief-dialog" class="profile-dialog" aria-hidden="true">
+    <div class="profile-dialog__panel profile-brief-dialog__panel" role="dialog" aria-labelledby="profile-brief-title">
+      <h3 id="profile-brief-title" class="profile-dialog__title">新增作品 · 先说说你的想法</h3>
+      <p class="profile-dialog__desc">
+        写下这个作品喜欢什么、要什么特殊元素、想再加点什么。进入 DIY 工作台后，这段需求会一直显示在「操作提示」里，照着捏就行。
+      </p>
+      <label class="profile-dialog__field">
+        <span>作品需求</span>
+        <textarea
+          id="profile-brief-input"
+          rows="5"
+          maxlength="200"
+          class="profile-dialog__input"
+          placeholder="例：想做一个寿桃主题的花饽饽，喜欢喜庆的红金配色，希望有盘绕的桃枝和两只小喜鹊，底座再加一圈小福字。"
+        ></textarea>
+      </label>
+      <div class="profile-brief-chips" aria-label="常用需求，点一下加入">
+        <button type="button" class="profile-brief-chip" data-phrase="喜欢喜庆的红金配色">喜庆红金</button>
+        <button type="button" class="profile-brief-chip" data-phrase="想要传统吉祥纹样">传统纹样</button>
+        <button type="button" class="profile-brief-chip" data-phrase="想要卡通可爱的风格">卡通可爱</button>
+        <button type="button" class="profile-brief-chip" data-phrase="希望做成多层立体的">多层立体</button>
+        <button type="button" class="profile-brief-chip" data-phrase="想加小动物造型">加小动物</button>
+        <button type="button" class="profile-brief-chip" data-phrase="想加花卉元素">加花卉</button>
+      </div>
+      <div class="profile-brief-meta">
+        <span id="profile-brief-error" class="profile-brief-error" role="alert"></span>
+        <span class="profile-brief-count"><b id="profile-brief-count">0</b>/200</span>
+      </div>
+      <div class="profile-dialog__actions">
+        <button type="button" id="profile-brief-cancel" class="btn btn-outline">取消</button>
+        <button type="button" id="profile-brief-confirm" class="btn btn-primary">完成，进入工作台</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="site-footer">
     <div class="container footer-bottom">
       <p>© 2026 指间塑</p>
@@ -73,13 +108,13 @@
   </footer>
 
   <script src="js/site-base.js"></script>
-  <script src="js/i18n.js?v=20261117" defer></script>
+  <script src="js/i18n.js?v=20261129" defer></script>
   <script src="js/utils.js" defer></script>
   <script src="js/api-config.js?v=20260521"></script>
   <script src="js/db-seed.js" defer></script>
   <script src="js/api.js?v=20261121c" defer></script>
   <script src="js/api-remote.js?v=20261121c" defer></script>
-  <script src="js/profile-page.js?v=20261121c" defer></script>
+  <script src="js/profile-page.js?v=20261129" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>

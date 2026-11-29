@@ -322,15 +322,113 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
   margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--accent, #1e4d6b);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .studio-hint-card__title svg {
   width: 14px;
   height: 14px;
+}
+
+.studio-hint-card__toggle-label {
+  margin-left: auto;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-soft, #5c6378);
+}
+
+.studio-hint-card__toggle-label::before {
+  content: '收起';
+}
+
+.studio-hint-card.is-collapsed .studio-hint-card__toggle-label::before {
+  content: '展开';
+}
+
+.studio-hint-card__title .studio-hint-card__chevron {
+  width: 13px;
+  height: 13px;
+  color: var(--ink-soft, #5c6378);
+  transition: transform 0.2s ease;
+}
+
+.studio-hint-card.is-collapsed .studio-hint-card__chevron {
+  transform: rotate(180deg);
+}
+
+/* 折叠时只收起操作说明，用户自己写的创作需求仍然常驻可见 */
+.studio-hint-card.is-collapsed .studio-hint-card__body {
+  display: none;
+}
+
+.studio-hint-card.is-collapsed .studio-hint-card__title {
+  margin-bottom: 0;
+}
+
+/* 从「我的 → 新增作品」带进来的订单需求 */
+.studio-brief {
+  pointer-events: auto;
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(196, 30, 58, 0.38);
+  background: rgba(196, 30, 58, 0.06);
+}
+
+.studio-hint-card.is-collapsed .studio-brief {
+  margin-bottom: 0;
+}
+
+.studio-brief__head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--primary, #c41e3a);
+}
+
+.studio-brief__head svg {
+  width: 13px;
+  height: 13px;
+}
+
+.studio-brief__clear {
+  margin-left: auto;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 0.66rem;
+  color: var(--ink-soft, #5c6378);
+  cursor: pointer;
+}
+
+.studio-brief__clear:hover {
+  color: var(--primary, #c41e3a);
+}
+
+.studio-brief__text {
+  margin: 0;
+  max-height: 136px;
+  overflow-y: auto;
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: var(--ink, #141824);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .studio-hint-card__text {
@@ -1748,41 +1846,8 @@
   }
 }
 
-/* —— 移动端：提示卡默认收起、分类改横滑（放末尾以覆盖前面的基础规则） —— */
+/* —— 移动端：提示卡默认收起（折叠规则见上方通用样式）、分类改横滑 —— */
 @media (max-width: 767px) {
-  .studio-hint-card.is-collapsed .studio-hint-card__text,
-  .studio-hint-card.is-collapsed .studio-hint-card__muted,
-  .studio-hint-card.is-collapsed .studio-hint-card__gain {
-    display: none;
-  }
-
-  .studio-hint-card.is-collapsed .studio-hint-card__title {
-    margin-bottom: 0;
-    pointer-events: auto;
-    cursor: pointer;
-  }
-
-  .studio-hint-card.is-collapsed .studio-hint-card__title::after {
-    content: '展开';
-    margin-left: auto;
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: var(--primary, #c41e3a);
-  }
-
-  .studio-hint-card:not(.is-collapsed) .studio-hint-card__title {
-    pointer-events: auto;
-    cursor: pointer;
-  }
-
-  .studio-hint-card:not(.is-collapsed) .studio-hint-card__title::after {
-    content: '收起';
-    margin-left: auto;
-    font-size: 0.68rem;
-    font-weight: 600;
-    color: var(--ink-soft, #5c6378);
-  }
-
   .studio-category-list {
     flex-direction: row;
     overflow-x: auto;

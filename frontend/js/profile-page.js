@@ -169,6 +169,7 @@
           '<h2 class="section-title">正在定制的3D打印产品</h2>' +
           '<div class="custom-order-list" id="my-print-orders"><p class="section-desc">加载中…</p></div>'
         : '') +
+      '<div class="profile-works-head">' +
       '<h2 class="section-title">' +
       (isSelf
         ? ZJS.t
@@ -178,6 +179,12 @@
           ? ZJS.t('profile.theirWorks')
           : 'TA 的 DIY 作品集') +
       '</h2>' +
+      (isSelf
+        ? '<button type="button" id="profile-new-work-btn" class="btn btn-primary btn-sm profile-new-work-btn">' +
+          (ZJS.t ? ZJS.t('profile.newWork') : '新增作品') +
+          '</button>'
+        : '') +
+      '</div>' +
       '<div class="author-works-grid" id="my-works-grid">' + worksHtml + '</div>' +
       '<p class="detail-back"><a href="gallery.html" class="btn btn-outline">' +
       (ZJS.t ? ZJS.t('profile.back') : '← 返回数字化展厅') +
@@ -189,6 +196,7 @@
       if (canEditAvatar) bindAvatarUpload(root, user);
       if (typeof Api.updateUserNickname === 'function') bindNameEdit(root, user);
       if (typeof Api.getMyAddress === 'function') bindAddressEdit(root);
+      bindNewWorkDialog();
       startOrderPolling();
     }
     document.title = user.name + ' — 指间塑';
@@ -446,6 +454,155 @@
           alert('已分享到数字化展厅！');
         });
       });
+    }
+  }
+
+  /** 「新增作品」：先记录订单需求，带进 DIY 工作台的「操作提示」里常驻显示 */
+  var STUDIO_BRIEF_KEY = 'zjs.studioBrief.v1';
+  var briefDialogBound = false;
+
+  function briefEls() {
+    return {
+      dialog: document.getElementById('profile-brief-dialog'),
+      input: document.getElementById('profile-brief-input'),
+      error: document.getElementById('profile-brief-error'),
+      count: document.getElementById('profile-brief-count'),
+      confirm: document.getElementById('profile-brief-confirm')
+    };
+  }
+
+  function updateBriefCount() {
+    var els = briefEls();
+    if (els.count && els.input) els.count.textContent = String(els.input.value.length);
+  }
+
+  function syncBriefChips() {
+    var els = briefEls();
+    if (!els.dialog || !els.input) return;
+    var text = els.input.value;
+    els.dialog.querySelectorAll('.profile-brief-chip').forEach(function (chip) {
+      var phrase = chip.getAttribute('data-phrase') || '';
+      chip.classList.toggle('is-active', !!phrase && text.indexOf(phrase) >= 0);
+    });
+  }
+
+  function bindNewWorkDialog() {
+    var openBtn = root.querySelector('#profile-new-work-btn');
+    if (!openBtn) return;
+    openBtn.addEventListener('click', openBriefDialog);
+    if (briefDialogBound) return;
+
+    var els = briefEls();
+    if (!els.dialog) return;
+    briefDialogBound = true;
+
+    if (els.dialog) {
+      els.dialog.querySelectorAll('.profile-brief-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var input = briefEls().input;
+          var phrase = chip.getAttribute('data-phrase') || '';
+          if (!input || !phrase) return;
+          var text = input.value;
+          if (chip.classList.contains('is-active')) {
+            text = text.split(phrase).join('');
+            text = text
+              .replace(/[、，,]{2,}/g, '，')
+              .replace(/^[、，,\s]+/, '')
+              .replace(/[、，,\s]+$/, '');
+          } else {
+            var head = text.replace(/[、，,\s]+$/, '');
+            if (!head) {
+              text = phrase;
+            } else if (/[。！？.!?；;]$/.test(head)) {
+              text = head + phrase;
+            } else {
+              text = head + '，' + phrase;
+            }
+          }
+          input.value = text.slice(0, 200);
+          syncBriefChips();
+          updateBriefCount();
+          input.focus();
+        });
+      });
+    }
+
+    if (els.input) {
+      els.input.addEventListener('input', function () {
+        updateBriefCount();
+        syncBriefChips();
+        var err = briefEls().error;
+        if (err) err.textContent = '';
+      });
+    }
+
+    var cancelBtn = document.getElementById('profile-brief-cancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', closeBriefDialog);
+    if (els.dialog) {
+      els.dialog.addEventListener('click', function (e) {
+        if (e.target === els.dialog) closeBriefDialog();
+      });
+    }
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && els.dialog && els.dialog.classList.contains('is-open')) closeBriefDialog();
+    });
+
+    if (els.confirm) {
+      els.confirm.addEventListener('click', function () {
+        var cur = briefEls();
+        var text = cur.input ? cur.input.value.trim() : '';
+        if (!text) {
+          if (cur.error) cur.error.textContent = '先写一点需求，再进工作台';
+          if (cur.input) cur.input.focus();
+          return;
+        }
+        try {
+          localStorage.setItem(STUDIO_BRIEF_KEY, JSON.stringify({ text: text, createdAt: Date.now() }));
+        } catch (e) {}
+        if (cur.confirm) {
+          cur.confirm.disabled = true;
+          cur.confirm.textContent = '正在进入工作台…';
+        }
+        var page = 'studio.html?brief=1';
+        window.location.href = ZJS.resolve ? ZJS.resolve(page) : page;
+      });
+    }
+
+    updateBriefCount();
+  }
+
+  function openBriefDialog() {
+    var els = briefEls();
+    if (!els.dialog) return;
+    if (els.input && !els.input.value) {
+      try {
+        var raw = localStorage.getItem(STUDIO_BRIEF_KEY);
+        var data = raw ? JSON.parse(raw) : null;
+        if (data && data.text) els.input.value = String(data.text).slice(0, 200);
+      } catch (e) {}
+    }
+    if (els.error) els.error.textContent = '';
+    updateBriefCount();
+    syncBriefChips();
+    els.dialog.classList.add('is-open');
+    els.dialog.setAttribute('aria-hidden', 'false');
+    if (els.input) {
+      els.input.focus();
+      var len = els.input.value.length;
+      try {
+        els.input.setSelectionRange(len, len);
+      } catch (e) {}
+    }
+  }
+
+  function closeBriefDialog() {
+    var els = briefEls();
+    if (!els.dialog) return;
+    els.dialog.classList.remove('is-open');
+    els.dialog.setAttribute('aria-hidden', 'true');
+    if (els.confirm) {
+      els.confirm.disabled = false;
+      els.confirm.textContent = '完成，进入工作台';
     }
   }
 

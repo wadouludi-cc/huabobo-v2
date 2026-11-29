@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>面塑 DIY 工作台 — 指间塑</title>
-  <link rel="stylesheet" href="css/style.css?v=20261117c">
-  <link rel="stylesheet" href="css/studio.css?v=20261124c">
+  <link rel="stylesheet" href="css/style.css?v=20261129">
+  <link rel="stylesheet" href="css/studio.css?v=20261129">
 </head>
 <body class="studio-page">
 
@@ -51,22 +51,40 @@
       <video id="studio-ar-video" class="studio-ar-video" playsinline muted autoplay></video>
       <canvas id="studio-canvas"></canvas>
 
-      <div class="studio-hint-card">
-        <p class="studio-hint-card__title">
+      <div class="studio-hint-card" id="studio-hint-card">
+        <button
+          type="button"
+          id="studio-hint-toggle"
+          class="studio-hint-card__title"
+          aria-expanded="true"
+          aria-controls="studio-hint-body"
+        >
           <i data-lucide="mouse-pointer-2"></i>
-          操作提示
-        </p>
-        <p class="studio-hint-card__text">空白处拖拽旋转视角 · 按住模型拖拽前后/左右平移（按住Shift上下移动）</p>
-        <p class="studio-hint-card__muted">触屏双指捏合缩放 · 右下角按钮旋转 / 放大缩小</p>
-        <p class="studio-hint-card__muted">
-          旋转按轴分色：<b class="studio-axis-key studio-axis-key--x">X</b>
-          <b class="studio-axis-key studio-axis-key--y">Y</b>
-          <b class="studio-axis-key studio-axis-key--z">Z</b>，点击后案板上会亮出方向环
-        </p>
-        <label class="studio-hint-card__gain">
-          <span>拖动灵敏度 <b id="drag-gain-val">1.0x</b></span>
-          <input type="range" id="drag-gain" min="0.5" max="2" step="0.1" value="1" aria-label="拖动灵敏度">
-        </label>
+          <span>操作提示</span>
+          <span class="studio-hint-card__toggle-label" aria-hidden="true"></span>
+          <i data-lucide="chevron-up" class="studio-hint-card__chevron" aria-hidden="true"></i>
+        </button>
+        <div id="studio-brief" class="studio-brief" hidden>
+          <p class="studio-brief__head">
+            <i data-lucide="clipboard-list"></i>
+            <span>本次创作需求</span>
+            <button type="button" id="studio-brief-clear" class="studio-brief__clear">清除</button>
+          </p>
+          <p class="studio-brief__text" id="studio-brief-text"></p>
+        </div>
+        <div id="studio-hint-body" class="studio-hint-card__body">
+          <p class="studio-hint-card__text">空白处拖拽旋转视角 · 按住模型拖拽前后/左右平移（按住Shift上下移动）</p>
+          <p class="studio-hint-card__muted">触屏双指捏合缩放 · 右下角按钮旋转 / 放大缩小</p>
+          <p class="studio-hint-card__muted">
+            旋转按轴分色：<b class="studio-axis-key studio-axis-key--x">X</b>
+            <b class="studio-axis-key studio-axis-key--y">Y</b>
+            <b class="studio-axis-key studio-axis-key--z">Z</b>，点击后案板上会亮出方向环
+          </p>
+          <label class="studio-hint-card__gain">
+            <span>拖动灵敏度 <b id="drag-gain-val">1.0x</b></span>
+            <input type="range" id="drag-gain" min="0.5" max="2" step="0.1" value="1" aria-label="拖动灵敏度">
+          </label>
+        </div>
       </div>
 
       <div class="studio-scale-btns" role="group" aria-label="模型旋转与缩放">
@@ -382,7 +400,7 @@
       function loadStudio() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'js/studio.js?v=20261124c';
+        s.src = 'js/studio.js?v=20261129';
         document.body.appendChild(s);
       }
       loadStudio();

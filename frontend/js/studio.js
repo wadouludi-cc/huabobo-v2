@@ -1493,16 +1493,27 @@ function setARHintCard(on) {
   if (on) {
     if (!savedHintCardHtml) savedHintCardHtml = hintCard.innerHTML;
     hintCard.innerHTML =
-      '<p class="studio-hint-card__title">' +
-      '<i data-lucide="rotate-3d"></i> AR 查看</p>' +
+      '<button type="button" class="studio-hint-card__title" aria-expanded="true">' +
+      '<i data-lucide="rotate-3d"></i><span>AR 查看</span>' +
+      '<span class="studio-hint-card__toggle-label" aria-hidden="true"></span>' +
+      '<i data-lucide="chevron-up" class="studio-hint-card__chevron" aria-hidden="true"></i>' +
+      '</button>' +
+      '<div id="studio-brief" class="studio-brief" hidden>' +
+      '<p class="studio-brief__head"><i data-lucide="clipboard-list"></i><span>本次创作需求</span></p>' +
+      '<p class="studio-brief__text" id="studio-brief-text"></p>' +
+      '</div>' +
+      '<div class="studio-hint-card__body">' +
       '<p class="studio-hint-card__text">空白处拖拽旋转 · 长按模型平移 · 双指或按钮缩放</p>' +
-      '<p class="studio-hint-card__muted">摆好角度后点击「保存截图」</p>';
+      '<p class="studio-hint-card__muted">摆好角度后点击「保存截图」</p>' +
+      '</div>';
     refreshLucide();
   } else if (savedHintCardHtml) {
     hintCard.innerHTML = savedHintCardHtml;
     savedHintCardHtml = null;
     refreshLucide();
   }
+  syncHintToggleAria();
+  renderStudioBrief();
 }
 
 function setARModelOnly(on) {
@@ -4057,7 +4068,7 @@ function endPinch() {
   setOrbitEnabled(true);
 }
 
-/** 移动端：提示卡默认收起（点标题展开/收起）、触屏操作文案 */
+/** 触屏优先设备（无精确指针） */
 function isCoarsePointer() {
   try {
     return window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches;
@@ -4066,21 +4077,111 @@ function isCoarsePointer() {
   }
 }
 
-function setupMobileHintCard() {
+/** 操作提示卡：桌面 / 移动端都能折叠，折叠偏好记在本地 */
+const HINT_COLLAPSED_KEY = 'zjs.studioHintCollapsed';
+
+function syncHintToggleAria() {
+  const card = document.querySelector('.studio-hint-card');
+  if (!card) return;
+  const title = card.querySelector('.studio-hint-card__title');
+  if (title && title.setAttribute) {
+    title.setAttribute('aria-expanded', card.classList.contains('is-collapsed') ? 'false' : 'true');
+  }
+}
+
+function setHintCollapsed(on, persist) {
+  const card = document.querySelector('.studio-hint-card');
+  if (!card) return;
+  card.classList.toggle('is-collapsed', !!on);
+  syncHintToggleAria();
+  if (persist) {
+    try {
+      localStorage.setItem(HINT_COLLAPSED_KEY, on ? '1' : '0');
+    } catch (e) {}
+  }
+}
+
+function setupHintCard() {
   const card = document.querySelector('.studio-hint-card');
   if (!card || !viewport) return;
   if (isCoarsePointer()) {
-    card.classList.add('is-collapsed');
     const text = card.querySelector('.studio-hint-card__text');
     if (text) text.textContent = '空白处拖拽旋转视角 · 按住模型拖拽平移 · 双指捏合缩放';
     const muted = card.querySelector('.studio-hint-card__muted');
     if (muted) muted.textContent = '点右侧分类卡片添加到案板 · 右下角按钮旋转 / 放大缩小';
   }
+  let saved = null;
+  try {
+    saved = localStorage.getItem(HINT_COLLAPSED_KEY);
+  } catch (e) {}
+  const collapsed = saved === '1' || saved === '0' ? saved === '1' : isCoarsePointer();
+  setHintCollapsed(collapsed, false);
+
+  // AR 模式会替换提示卡内容，点击统一走事件委托
   viewport.addEventListener('click', function (e) {
-    if (e.target && e.target.closest && e.target.closest('.studio-hint-card__title')) {
-      card.classList.toggle('is-collapsed');
-    }
+    if (!e.target || !e.target.closest) return;
+    if (!e.target.closest('.studio-hint-card__title')) return;
+    setHintCollapsed(!card.classList.contains('is-collapsed'), true);
   });
+}
+
+/** 「我的 → 新增作品」写下的订单需求：本地保存，进入工作台后在操作提示里常驻 */
+const STUDIO_BRIEF_KEY = 'zjs.studioBrief.v1';
+const STUDIO_BRIEF_TTL = 24 * 60 * 60 * 1000;
+
+function readStudioBrief() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STUDIO_BRIEF_KEY);
+  } catch (e) {
+    return null;
+  }
+  if (!raw) return null;
+  let data = null;
+  try {
+    data = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  const text = data && data.text ? String(data.text).trim() : '';
+  if (!text) return null;
+  const createdAt = Number(data.createdAt) || 0;
+  const explicit = typeof ZJS !== 'undefined' && ZJS.getQuery && ZJS.getQuery('brief');
+  if (!explicit && createdAt && Date.now() - createdAt > STUDIO_BRIEF_TTL) return null;
+  return { text: text.slice(0, 200), createdAt: createdAt };
+}
+
+function renderStudioBrief() {
+  const brief = readStudioBrief();
+  const box = document.getElementById('studio-brief');
+  const textEl = document.getElementById('studio-brief-text');
+  if (!brief || !box || !textEl) {
+    if (box) box.hidden = true;
+    return false;
+  }
+  textEl.textContent = brief.text;
+  box.hidden = false;
+  return true;
+}
+
+function setupStudioBrief() {
+  if (viewport) {
+    viewport.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest) return;
+      if (!e.target.closest('#studio-brief-clear')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        localStorage.removeItem(STUDIO_BRIEF_KEY);
+      } catch (err) {}
+      const box = document.getElementById('studio-brief');
+      if (box) box.hidden = true;
+      if (hintStatusEl) hintStatusEl.textContent = '已清除创作需求';
+    });
+  }
+  if (renderStudioBrief() && hintStatusEl) {
+    hintStatusEl.textContent = '按「本次创作需求」挑模型，开始捏制';
+  }
 }
 
 /** 移动端底部抽屉：模型库 + 配色 */
@@ -4400,7 +4501,7 @@ async function boot() {
   buildLoadedModelList();
   setupLibraryDrop();
   setupLibraryDialog();
-  setupMobileHintCard();
+  setupHintCard();
   setupStudioSheet();
   const activeHuman = await loadActiveDigitalHuman();
   applyHumanBackground(activeHuman);
@@ -4419,6 +4520,7 @@ async function boot() {
   } else {
     setStatus('从右侧选择分类，把花饽饽拖到案板右前方');
   }
+  setupStudioBrief();
   setupSaveShareUI();
   refreshLucide();
 }
