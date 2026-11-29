@@ -564,11 +564,65 @@
           cur.confirm.textContent = '正在进入工作台…';
         }
         var page = 'studio.html?brief=1';
-        window.location.href = ZJS.resolve ? ZJS.resolve(page) : page;
+        var target = ZJS.resolve ? ZJS.resolve(page) : page;
+        // 先响一声确认音再跳转，避免进入工作台的瞬间太生硬
+        playEnterSound().then(function () {
+          window.location.href = target;
+        });
       });
     }
 
     updateBriefCount();
+  }
+
+  /** 进入工作台的确认音效：两声上行短音，Web Audio 现场合成，无需额外音频文件 */
+  function playEnterSound() {
+    return new Promise(function (resolve) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) {
+        resolve();
+        return;
+      }
+      var ctx;
+      try {
+        ctx = new Ctx();
+      } catch (e) {
+        resolve();
+        return;
+      }
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        try {
+          ctx.close();
+        } catch (e) {}
+        resolve();
+      }
+      try {
+        if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+        var start = ctx.currentTime + 0.02;
+        [
+          { freq: 587.33, at: 0, dur: 0.34, peak: 0.16 },
+          { freq: 880, at: 0.11, dur: 0.46, peak: 0.2 }
+        ].forEach(function (note) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(note.freq, start + note.at);
+          gain.gain.setValueAtTime(0.0001, start + note.at);
+          gain.gain.exponentialRampToValueAtTime(note.peak, start + note.at + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + note.at + note.dur);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start + note.at);
+          osc.stop(start + note.at + note.dur + 0.03);
+        });
+        window.setTimeout(finish, 620);
+      } catch (e) {
+        finish();
+      }
+    });
   }
 
   function openBriefDialog() {
