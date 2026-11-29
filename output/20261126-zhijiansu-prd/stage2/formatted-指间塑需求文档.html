@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>指间塑——胶东花饽饽文化传播平台产品需求文档</title>
+<style>
+:root {
+  --fs-cover-title: 30pt;
+  --fs-cover-type: 15pt;
+  --fs-cover-sub: 14pt;
+  --fs-cover-brand: 12pt;
+  --fs-toc-title: 17pt;
+  --fs-toc: 11pt;
+  --fs-toc-sub: 10.5pt;
+  --fs-h1: 18pt;
+  --fs-h2: 14pt;
+  --fs-body: 12pt;
+  --fs-table: 10.5pt;
+  --fs-small: 9pt;
+  --ff-heading: "Microsoft YaHei", "微软雅黑", sans-serif;
+  --ff-body: "Microsoft YaHei", "微软雅黑", sans-serif;
+  --lh-body: 1.65;
+  --lh-heading: 1.35;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #1565C0;
+  --color-primary-dark: #1A237E;
+  --color-secondary: #0288D1;
+  --color-accent: #00897B;
+  --color-text: #212121;
+  --color-muted: #5F6B7A;
+  --color-border: #D7DEE8;
+  --color-surface: #F4F7FB;
+  --color-table-head: #E9F0F8;
+  --color-white: #FFFFFF;
+  --spacing-paragraph: 0.45em;
+  --margin-page: 2.5cm;
+  --page-content-width: 16cm;
+}
+body {
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  color: var(--color-text);
+  line-height: var(--lh-body);
+}
+section[role="cover"] {
+  page: cover;
+}
+.cover-brand {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-brand);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  letter-spacing: 0.18em;
+  text-align: left;
+  text-indent: 0;
+  margin: 0 0 3.6em 0;
+}
+.cover-type {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-type);
+  font-weight: var(--fw-bold);
+  color: var(--color-accent);
+  letter-spacing: 0.22em;
+  text-align: left;
+  text-indent: 0;
+  margin: 0 0 0.8em 0;
+}
+.cover-title {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-title);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+  line-height: 1.32;
+  text-align: left;
+  text-indent: 0;
+  margin: 0 0 0.55em 0;
+}
+.cover-subtitle {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-sub);
+  font-weight: var(--fw-normal);
+  color: var(--color-text);
+  line-height: 1.6;
+  text-align: left;
+  text-indent: 0;
+  margin: 0 0 3.2em 0;
+}
+.cover-en {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-indent: 0;
+  margin: 0 0 2.4em 0;
+}
+table.cover-meta {
+  width: 85%;
+  border-collapse: collapse;
+  margin: 0 0 3em 0;
+}
+table.cover-meta td {
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  line-height: 1.7;
+  padding: 5pt 0;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+  text-align: left;
+}
+table.cover-meta td.meta-label {
+  width: 24%;
+  color: var(--color-muted);
+}
+table.cover-meta td.meta-value {
+  color: var(--color-text);
+  font-weight: var(--fw-bold);
+}
+.cover-org {
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  color: var(--color-muted);
+  text-align: left;
+  text-indent: 0;
+  margin: 0;
+}
+.toc-title {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-toc-title);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+  text-align: center;
+  text-indent: 0;
+  margin: 0 0 1.4em 0;
+}
+.toc-list, .toc-list ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.toc-list > li {
+  font-family: var(--ff-body);
+  font-size: var(--fs-toc);
+  line-height: 1.9;
+  color: var(--color-text);
+  margin: 0;
+}
+.toc-list ol li {
+  font-family: var(--ff-body);
+  font-size: var(--fs-toc-sub);
+  line-height: 1.75;
+  color: var(--color-muted);
+  margin-left: 1.8em;
+}
+.toc-list a {
+  color: inherit;
+  text-decoration: none;
+}
+h1 {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+  line-height: var(--lh-heading);
+  text-align: left;
+  text-indent: 0;
+  margin: 1.55em 0 0.6em 0;
+}
+h2 {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  line-height: var(--lh-heading);
+  text-align: left;
+  text-indent: 0;
+  margin: 1.1em 0 0.4em 0;
+}
+p.body-p {
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  text-align: justify;
+  text-indent: 2em;
+  margin: 0 0 var(--spacing-paragraph) 0;
+}
+ul.body-ul, ol.body-ol {
+  margin: 0.2em 0 0.8em 0;
+  padding-left: 1.9em;
+}
+ul.body-ul li, ol.body-ol li {
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  text-align: justify;
+  margin: 0 0 0.2em 0;
+}
+table.executive-summary {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.2em 0 1.6em 0;
+}
+table.executive-summary td {
+  background: var(--color-surface);
+  border-left: 4pt solid var(--color-primary);
+  padding: 12pt 14pt;
+  vertical-align: top;
+}
+p.summary-p {
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  text-align: justify;
+  text-indent: 0;
+  margin: 0 0 0.45em 0;
+}
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.4em 0 1.1em 0;
+}
+table.data-table th {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+  background: var(--color-table-head);
+  text-align: left;
+  line-height: 1.45;
+  padding: 5pt 8pt;
+  border: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+table.data-table td {
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  color: var(--color-text);
+  line-height: 1.55;
+  text-align: left;
+  padding: 5pt 8pt;
+  border: 1px solid var(--color-border);
+  vertical-align: top;
+}
+table.data-table td.col-key {
+  color: var(--color-primary-dark);
+  font-weight: var(--fw-bold);
+}
+p.note {
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+  color: var(--color-muted);
+  text-align: left;
+  text-indent: 0;
+  margin: -0.5em 0 1.2em 0;
+}
+@page {
+  size: A4;
+  margin: 2.5cm 2.5cm 2.0cm 2.5cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: var(--ff-body);
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+  }
+}
+@page cover {
+  margin: 2.5cm 2.5cm 2.0cm 2.5cm;
+  @bottom-center {
+    content: none;
+  }
+}
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p class="cover-brand">指间塑 · ZHIIANSU</p>
+  <p class="cover-type">产品需求文档</p>
+  <p class="cover-title">胶东花饽饽文化传播平台</p>
+  <p class="cover-subtitle">从「看见非遗」到「亲手塑出来」</p>
+  <p class="cover-en">PRODUCT REQUIREMENTS DOCUMENT · V1.0</p>
+  <table class="cover-meta">
+    <tbody>
+      <tr><td class="meta-label">文档版本</td><td class="meta-value">V1.0</td></tr>
+      <tr><td class="meta-label">文档状态</td><td class="meta-value">立项评审稿</td></tr>
+      <tr><td class="meta-label">编制日期</td><td class="meta-value">2026 年 11 月</td></tr>
+      <tr><td class="meta-label">适用范围</td><td class="meta-value">产品、设计、研发、运营与合作方</td></tr>
+    </tbody>
+  </table>
+  <p class="cover-org">指间塑项目组</p>
+</section>
+
+<section role="cover">
+  <nav class="doc-toc" aria-label="文档目录">
+    <p class="toc-title">目录</p>
+    <ol class="toc-list">
+      <li><a href="#summary">摘要</a></li>
+      <li><a href="#section-1">1 文档说明</a>
+        <ol>
+          <li><a href="#section-1-1">1.1 编制目的</a></li>
+          <li><a href="#section-1-2">1.2 文档信息</a></li>
+          <li><a href="#section-1-3">1.3 产品定位</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-2">2 项目背景与目标</a>
+        <ol>
+          <li><a href="#section-2-1">2.1 项目背景</a></li>
+          <li><a href="#section-2-2">2.2 建设目标</a></li>
+          <li><a href="#section-2-3">2.3 成功指标</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-3">3 用户与场景</a>
+        <ol>
+          <li><a href="#section-3-1">3.1 用户角色</a></li>
+          <li><a href="#section-3-2">3.2 核心场景</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-4">4 产品范围与架构</a>
+        <ol>
+          <li><a href="#section-4-1">4.1 功能架构</a></li>
+          <li><a href="#section-4-2">4.2 范围边界</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-5">5 功能需求</a>
+        <ol>
+          <li><a href="#section-5-1">5.1 文化内容门户</a></li>
+          <li><a href="#section-5-2">5.2 数字化展厅</a></li>
+          <li><a href="#section-5-3">5.3 面塑 DIY 工作台</a></li>
+          <li><a href="#section-5-4">5.4 AI 数字人「饽饽小匠」</a></li>
+          <li><a href="#section-5-5">5.5 VR 互动</a></li>
+          <li><a href="#section-5-6">5.6 手艺人合作与定制</a></li>
+          <li><a href="#section-5-7">5.7 3D 打印服务</a></li>
+          <li><a href="#section-5-8">5.8 账号与个人中心</a></li>
+          <li><a href="#section-5-9">5.9 运营管理后台</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-6">6 关键业务规则</a>
+        <ol>
+          <li><a href="#section-6-1">6.1 内容与权限</a></li>
+          <li><a href="#section-6-2">6.2 订单状态机</a></li>
+          <li><a href="#section-6-3">6.3 地址与隐私</a></li>
+          <li><a href="#section-6-4">6.4 模型与数字人</a></li>
+        </ol>
+      </li>
+      <li><a href="#section-7">7 非功能需求</a></li>
+      <li><a href="#section-8">8 迭代规划</a></li>
+      <li><a href="#section-9">9 风险与应对</a></li>
+      <li><a href="#section-10">10 验收标准</a></li>
+    </ol>
+  </nav>
+</section>
+
+<section role="body" data-page-restart="1">
+
+<h1 id="summary">摘要</h1>
+<table class="executive-summary">
+  <tbody>
+    <tr>
+      <td>
+        <p class="summary-p">&nbsp;&nbsp;「指间塑」以胶东花饽饽为文化内核，面向学生、亲子家庭与年轻消费者，构建「文化科普、数字创作、社区互动、手艺人定制与 3D 打印」的完整闭环，让非遗从静态展示变为可参与、可分享、可带走的日常体验。</p>
+        <p class="summary-p">&nbsp;&nbsp;平台以 3D 面塑工作台为核心参与方式，辅以 AI 数字人点评、VR 互动与 AR 实景，使用户无需材料与场地即可完成作品，并可将作品转化为真实定制或打印产品。项目按「文化底座、智能与交易、沉浸与规模化」三阶段推进，首年建议完成 1 万注册用户、5000 件作品与 500 单定制或打印转化。</p>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<h1 id="section-1">1 文档说明</h1>
+
+<h2 id="section-1-1">1.1 编制目的</h2>
+<p class="body-p">本文档面向项目立项评审、合作洽谈与产品建设对齐，明确「指间塑」的产品定位、目标用户、功能范围、关键业务规则与验收标准，作为后续设计、开发、运营与验收的统一依据。</p>
+
+<h2 id="section-1-2">1.2 文档信息</h2>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:28%">项目</th><th>内容</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">文档名称</td><td>指间塑——胶东花饽饽文化传播平台产品需求文档</td></tr>
+    <tr><td class="col-key">版本</td><td>V1.0</td></tr>
+    <tr><td class="col-key">编制日期</td><td>2026 年 11 月</td></tr>
+    <tr><td class="col-key">文档状态</td><td>立项评审稿</td></tr>
+    <tr><td class="col-key">适用范围</td><td>产品、设计、研发、运营与合作方</td></tr>
+  </tbody>
+</table>
+
+<h2 id="section-1-3">1.3 产品定位</h2>
+<p class="body-p">「指间塑」取自「指尖塑造文化」，是一个以胶东花饽饽为文化内核、以 3D 数字体验为参与方式的非遗传播平台。平台把花饽饽的地域源流、人生礼俗、制作工序与手艺人资源组织成可浏览、可动手、可分享、可定制的完整链路，让非遗从「听说过」变成「玩过、晒过、带回家过」。</p>
+
+<h1 id="section-2">2 项目背景与目标</h1>
+
+<h2 id="section-2-1">2.1 项目背景</h2>
+<p class="body-p">胶东花饽饽是胶东地区世代相传的民俗面食技艺，已被列入非物质文化遗产名录，承载出生、婚嫁、祝寿、节庆等人生礼俗。当前传播面临三重瓶颈：</p>
+<ul class="body-ul">
+  <li><strong>展示静态化</strong>：以图文和展柜为主，年轻人看完即忘，缺少参与感。</li>
+  <li><strong>体验门槛高</strong>：和面、塑形、蒸制依赖场地、材料与手艺，普通用户难以完成一件作品。</li>
+  <li><strong>传承渠道窄</strong>：手艺人依赖熟人口碑，缺少稳定的线上展示与订单入口。</li>
+</ul>
+
+<h2 id="section-2-2">2.2 建设目标</h2>
+<ol class="body-ol">
+  <li><strong>文化普及</strong>：把地域分布、传承人、人生礼俗、制作流程与工具做成可交互内容，降低理解门槛。</li>
+  <li><strong>数字参与</strong>：用户无需材料和场地，在浏览器中完成 3D 面塑创作，并获得即时点评。</li>
+  <li><strong>连接供需</strong>：作品可一键推送合作手艺人定制，或提交 3D 打印，形成从兴趣到消费的转化。</li>
+  <li><strong>可持续运营</strong>：内容、模型、数字人、订单与用户在统一后台管理，支撑长期运营。</li>
+</ol>
+
+<h2 id="section-2-3">2.3 成功指标</h2>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:18%">维度</th><th>指标口径</th><th style="width:24%">首年建议目标</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">用户</td><td>累计注册用户数</td><td>10,000</td></tr>
+    <tr><td class="col-key">创作</td><td>累计保存或发布的 DIY 作品数</td><td>5,000</td></tr>
+    <tr><td class="col-key">互动</td><td>展厅点赞与留言合计</td><td>30,000</td></tr>
+    <tr><td class="col-key">转化</td><td>定制订单与打印申请合计</td><td>500</td></tr>
+    <tr><td class="col-key">供给</td><td>签约合作手艺人</td><td>30</td></tr>
+    <tr><td class="col-key">内容</td><td>新闻与科普内容累计发布</td><td>200</td></tr>
+  </tbody>
+</table>
+<p class="note">注：上述目标为立项建议值，需结合预算、运营资源与合作手艺人供给能力最终确认。</p>
+
+<h1 id="section-3">3 用户与场景</h1>
+
+<h2 id="section-3-1">3.1 用户角色</h2>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:17%">角色</th><th style="width:26%">典型特征</th><th style="width:27%">核心诉求</th><th>主要权限</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">访客</td><td>未注册的文化爱好者、学生、家长</td><td>了解花饽饽、浏览作品与资讯</td><td>浏览、搜索、查看作品详情</td></tr>
+    <tr><td class="col-key">注册用户</td><td>学生、亲子家庭、年轻消费者</td><td>创作、分享、互动、定制或打印</td><td>创作与发布、点赞留言、下单、维护地址</td></tr>
+    <tr><td class="col-key">合作手艺人</td><td>非遗传承人、工坊、文创品牌</td><td>获得曝光与定制订单</td><td>主页与作品由平台代运营，不开放独立后台</td></tr>
+    <tr><td class="col-key">平台管理员</td><td>内容与运营团队</td><td>管理内容、模型、订单与用户</td><td>全量内容与订单管理、地址审核</td></tr>
+  </tbody>
+</table>
+
+<h2 id="section-3-2">3.2 核心场景</h2>
+<ol class="body-ol">
+  <li><strong>课堂与亲子</strong>：老师用大屏讲解花饽饽的花样与工序，学生在工作台捏出属于自己的生肖饽饽，作品进入班级展厅。</li>
+  <li><strong>年轻人的社交分享</strong>：用户从社交平台进入，三分钟完成一件「醒狮兔」，用 AR 与实景合影，导出图片分享。</li>
+  <li><strong>送礼与定制</strong>：用户把作品推送给心仪的手艺人，手艺人按图制作并寄出；或提交 3D 打印，做成可长期摆放的纪念品。</li>
+  <li><strong>线下展陈</strong>：观众扫码体验 VR 捏塑、参与 AR 合影，现场大屏实时展示线上展厅作品。</li>
+</ol>
+
+<h1 id="section-4">4 产品范围与架构</h1>
+
+<h2 id="section-4-1">4.1 功能架构</h2>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:18%">层级</th><th style="width:30%">模块</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">内容层</td><td>文化门户</td><td>首页、馒有花样科普、新闻资讯、公益与关于我们</td></tr>
+    <tr><td class="col-key">体验层</td><td>数字化展厅、DIY 工作台、AI 数字人、VR 互动</td><td>浏览、创作、点评与沉浸式体验</td></tr>
+    <tr><td class="col-key">交易层</td><td>手艺人定制、3D 打印</td><td>作品转化为真实产品或服务</td></tr>
+    <tr><td class="col-key">支撑层</td><td>账号与个人中心、运营管理后台</td><td>用户资产、内容与订单管理</td></tr>
+  </tbody>
+</table>
+
+<h2 id="section-4-2">4.2 范围边界</h2>
+<ul class="body-ul">
+  <li>本期不包含在线支付与物流轨迹，订单由平台或手艺人线下确认收款与发货，后台记录履约状态。</li>
+  <li>手艺人暂不开放独立账号，主页、作品与订单由平台代运营。</li>
+  <li>数字人、语音与识图属于增强能力，未配置时平台须可正常使用。</li>
+</ul>
+
+<h1 id="section-5">5 功能需求</h1>
+
+<h2 id="section-5-1">5.1 文化内容门户</h2>
+<ul class="body-ul">
+  <li><strong>首页</strong>：品牌主张、精选作品轮播、花饽饽图鉴、公益案例、新闻资讯、关于我们与联系方式。</li>
+  <li><strong>馒有花样</strong>：全国分布地图（以山东为核心，覆盖甘肃、山西、陕西、河北、河南）、烟台县市区传承人地图、人生时间轴（出生、结婚、寿宴、乔迁、春节、清明、端午、七夕）、制作流程与制作工具 3D 展示。</li>
+  <li><strong>新闻资讯</strong>：列表与详情页，支持图文混排、配图对齐与宽度设置。</li>
+  <li><strong>要求</strong>：内容全部由后台配置，不依赖改代码；地图、时间轴、工序与工具均支持点击查看详情；移动端可读可点。</li>
+</ul>
+
+<h2 id="section-5-2">5.2 数字化展厅</h2>
+<ul class="body-ul">
+  <li>作品以瀑布流展示，支持按标题或作者搜索。</li>
+  <li>作品详情包含封面、作者、简介、点赞、留言与作者管理入口。</li>
+  <li>登录用户可点赞或取消点赞、发表留言；未登录用户引导登录。</li>
+  <li>仅展示已发布作品，草稿仅作者本人可见；作者可编辑或删除自己的作品。</li>
+</ul>
+
+<h2 id="section-5-3">5.3 面塑 DIY 工作台</h2>
+<p class="body-p">工作台是平台的核心体验，需满足「零门槛完成一件作品」：</p>
+<ul class="body-ul">
+  <li><strong>进入</strong>：需登录；首次进入完成摄像头授权说明，用于 AR 与实拍。</li>
+  <li><strong>模型库</strong>：按非遗手艺、天空元素、地表元素、海洋元素、传统纹样、卡通人物、水果蔬菜等分类浏览，支持切换分类、拖拽或点击加入案板。</li>
+  <li><strong>捏塑操作</strong>：拖动摆放；绕 X、Y、Z 世界轴旋转，每次 15 度；缩放范围 0.3 至 3 倍；四系天然染配色（甜菜红、南瓜黄、蝶豆蓝、菠菜绿，每系深浅两色）。</li>
+  <li><strong>作品管理</strong>：保存草稿、发布到展厅，填写标题与简介；草稿可继续编辑。</li>
+  <li><strong>导出</strong>：GLB 用于二次创作，STL 用于 3D 打印，OBJ 用于通用建模软件。</li>
+  <li><strong>AR 实景</strong>：调用摄像头把作品叠加到真实场景，可拍照并保存到本地或作品集。</li>
+  <li><strong>实拍识别</strong>：拍摄真实花饽饽，识别纹样与工艺水平，进入数字人点评。</li>
+  <li><strong>打印申请</strong>：填写联系方式，自动带出默认收货地址，提交作品 3D 快照。</li>
+</ul>
+
+<h2 id="section-5-4">5.4 AI 数字人「饽饽小匠」</h2>
+<ul class="body-ul">
+  <li><strong>形象</strong>：后台启用一个带骨骼的 3D 数字人，支持男声或女声、纯色或图片背景；未启用时展示配置提示，不加载默认形象。</li>
+  <li><strong>语音</strong>：将点评文本转为语音播报；服务不可用时回退浏览器朗读。</li>
+  <li><strong>点评数字作品</strong>：读取案板上的模型组合，生成 80 至 150 字口语点评，包含一句肯定、一个具体优点与一条可执行建议。</li>
+  <li><strong>点评真实作品</strong>：拍照后识别龙、凤、鱼、桃、莲、聚宝盆、元宝、花等纹样，以及工艺与光线情况；置信度低时建议重拍。</li>
+  <li><strong>交互</strong>：支持开始、继续、结束，并可讲解民俗寓意。</li>
+  <li><strong>降级</strong>：AI 未配置、超时或返回异常时，使用本地规则与话术，不阻断主流程。</li>
+</ul>
+
+<h2 id="section-5-5">5.5 VR 互动</h2>
+<ul class="body-ul">
+  <li><strong>介绍页</strong>：项目缘起、玩法说明、精彩截图与进入游戏入口。</li>
+  <li><strong>游戏</strong>：第一人称视角，三段剧情引入（奶奶讲述、书记提议、开始制作），随后按太极八法「掤、捋、挤、按、采、挒、肘、靠」八步完成面塑凤凰，每步按指定方向拖动。</li>
+  <li><strong>反馈</strong>：任务进度、教学气泡、音效、完成弹窗与重玩；剧情可跳过。</li>
+  <li><strong>兼容</strong>：支持鼠标与触屏；竖屏提示横屏；模型加载失败时使用程序化几何体保证可玩。</li>
+</ul>
+
+<h2 id="section-5-6">5.6 手艺人合作与定制</h2>
+<ul class="body-ul">
+  <li><strong>手艺人列表</strong>：头像、姓名、头衔、标签与代表作品。</li>
+  <li><strong>手艺人主页</strong>：简介、作品集、联系方式与合作入口。</li>
+  <li><strong>定制下单</strong>：用户可在作品详情选择手艺人，或在手艺人主页把指定作品推送；填写备注，系统带出默认收货地址并生成订单。</li>
+  <li><strong>订单状态</strong>：待接单、已接单制作、准备派送、已完成。</li>
+  <li><strong>用户侧</strong>：「我的」展示订单卡片，包含作品缩略图、手艺人、推送时间、状态与配送地址，状态自动同步。</li>
+  <li><strong>规则</strong>：只能推送自己的作品；必须有收货地址；地址按下单时快照，后续修改不影响进行中订单。</li>
+</ul>
+
+<h2 id="section-5-7">5.7 3D 打印服务</h2>
+<ul class="body-ul">
+  <li><strong>提交</strong>：工作台完成作品后提交打印申请，填写联系方式与备注，携带作品 3D 快照与收货地址。</li>
+  <li><strong>后台</strong>：查看组合预览（可旋转、可自动旋转）、测量尺寸并导出 STL；按 1 场景单位等于 100 毫米换算。</li>
+  <li><strong>状态</strong>：待处理、处理中、已完成、已拒绝；用户「我的」同步显示。</li>
+  <li><strong>规则</strong>：无收货地址不可提交；快照缺失时回退使用作品最新 3D 数据；后台删除后用户侧不再展示。</li>
+</ul>
+
+<h2 id="section-5-8">5.8 账号与个人中心</h2>
+<ul class="body-ul">
+  <li><strong>注册</strong>：用户名 2 至 20 个字符且唯一，密码至少 6 位，注册后自动登录。</li>
+  <li><strong>登录</strong>：用户名加密码，登录态 7 天有效。</li>
+  <li><strong>个人主页</strong>：展示头像、昵称、简介与加入时间；本人可修改昵称、上传头像。</li>
+  <li><strong>我的作品</strong>：草稿与已发布分组，可继续编辑、分享或删除。</li>
+  <li><strong>我的订单</strong>：真实花饽饽定制订单与 3D 打印订单分区展示，状态实时同步。</li>
+  <li><strong>收货地址</strong>：姓名、手机号、详细地址；首次保存直接生效，修改需管理员审核，审核中可撤销；一个用户一个默认地址。</li>
+</ul>
+
+<h2 id="section-5-9">5.9 运营管理后台</h2>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:20%">模块</th><th>核心能力</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">数据看板</td><td>用户总数、作品总数、近 7 日新增与累计趋势</td></tr>
+    <tr><td class="col-key">新闻资讯</td><td>发布、编辑、删除，富文本编辑与预览</td></tr>
+    <tr><td class="col-key">注册用户</td><td>检索、查看、重置密码</td></tr>
+    <tr><td class="col-key">合作艺人</td><td>新增、编辑、删除，维护头像、头衔、简介、标签、作品集与联系方式</td></tr>
+    <tr><td class="col-key">关于我们</td><td>维护页头、平台简介、价值观、可打印作品、加入我们与联系方式</td></tr>
+    <tr><td class="col-key">模型管理</td><td>分类管理；上传 GLB 并显示进度；缩略图、多分类、排序与上下架</td></tr>
+    <tr><td class="col-key">数字人管理</td><td>上传带 Mixamo 骨骼的 GLB，设置性别与音色、背景，预览并启用</td></tr>
+    <tr><td class="col-key">打印申请</td><td>列表、3D 组合预览、尺寸测量、STL 下载、状态更新与删除</td></tr>
+    <tr><td class="col-key">定制订单</td><td>列表、作品照片与 3D 实例、收货地址、状态更新与删除</td></tr>
+    <tr><td class="col-key">留言管理</td><td>查看与删除不当留言</td></tr>
+    <tr><td class="col-key">地址审核</td><td>待审核申请、全部用户地址、同意或驳回、手机号与地址默认脱敏</td></tr>
+  </tbody>
+</table>
+
+<h1 id="section-6">6 关键业务规则</h1>
+
+<h2 id="section-6-1">6.1 内容与权限</h2>
+<ul class="body-ul">
+  <li>访客只读；注册用户可创作、互动与下单；管理员拥有全量管理权限。</li>
+  <li>作品与订单的归属以登录态为准，用户只能操作自己的数据。</li>
+  <li>已发布作品进入展厅，草稿不对外展示。</li>
+</ul>
+
+<h2 id="section-6-2">6.2 订单状态机</h2>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:18%">订单类型</th><th style="width:44%">状态流转</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">定制订单</td><td>待接单 → 已接单制作 → 准备派送 → 已完成</td><td>由平台推进，用户侧只读并自动同步</td></tr>
+    <tr><td class="col-key">打印申请</td><td>待处理 → 处理中 → 已完成或已拒绝</td><td>由后台更新，用户「我的」实时展示</td></tr>
+  </tbody>
+</table>
+
+<h2 id="section-6-3">6.3 地址与隐私</h2>
+<ul class="body-ul">
+  <li>首次保存地址直接生效；修改生成待审核申请，审核通过后新订单使用新地址，历史订单保留快照。</li>
+  <li>同一用户同时只能有一条待审核申请，重复提交需明确提示。</li>
+  <li>后台列表默认隐藏手机号与详细地址，点击眼睛图标临时查看；订单详情可查看完整地址用于发货。</li>
+</ul>
+
+<h2 id="section-6-4">6.4 模型与数字人</h2>
+<ul class="body-ul">
+  <li>模型分类名称唯一；单个模型可归属多个分类；下架后不在工作台展示。</li>
+  <li>数字人同时只能启用一个；未启用时工作台显示「数字人暂未配置」。</li>
+  <li>数字人必须使用 Mixamo 命名骨骼，否则上传失败并提示原因。</li>
+</ul>
+
+<h1 id="section-7">7 非功能需求</h1>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:16%">类别</th><th>要求</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">性能</td><td>首屏可交互不超过 3 秒（4G）；3D 模型按需加载，单个模型建议不超过 10MB；中端机型工作台帧率不低于 30 帧</td></tr>
+    <tr><td class="col-key">兼容</td><td>桌面与移动端（最小宽度 390 像素）；支持 Chrome、Edge、Safari 近两个大版本；摄像头与 AR 仅在 HTTPS 或本机地址下可用</td></tr>
+    <tr><td class="col-key">安全</td><td>用户与管理员双角色鉴权；密码加密存储；上传类型白名单，单张图片不超过 8MB；所有写操作校验归属，防止越权</td></tr>
+    <tr><td class="col-key">可用性</td><td>AI 与语音未配置时自动降级；数据库异常返回明确提示；模型缺失时使用替身保证 VR 可玩</td></tr>
+    <tr><td class="col-key">隐私</td><td>收货信息最小化展示并默认脱敏；仅管理员可查看完整地址；用户可撤销地址变更申请</td></tr>
+    <tr><td class="col-key">可维护</td><td>内容、模型、数字人、订单均可在后台配置；支持中英双语切换；内容发布不重启服务</td></tr>
+  </tbody>
+</table>
+
+<h1 id="section-8">8 迭代规划</h1>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:22%">阶段</th><th style="width:40%">建设范围</th><th>交付标志</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">第一阶段：文化底座</td><td>门户、花样科普、展厅、账号、DIY 工作台、内容与模型管理</td><td>用户完成「浏览、创作、发布、互动」闭环</td></tr>
+    <tr><td class="col-key">第二阶段：智能与交易</td><td>AI 数字人、语音、实拍识别、手艺人定制、3D 打印、地址审核</td><td>作品可转化为定制或打印订单并全程可追踪</td></tr>
+    <tr><td class="col-key">第三阶段：沉浸与规模化</td><td>VR 游戏、AR 实景、虚拟展厅、手艺人独立端、在线支付与物流</td><td>线下展陈与线上交易打通，形成可持续运营</td></tr>
+  </tbody>
+</table>
+
+<h1 id="section-9">9 风险与应对</h1>
+<table class="data-table">
+  <thead>
+    <tr><th style="width:22%">风险</th><th style="width:30%">影响</th><th>应对</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="col-key">3D 性能与设备差异</td><td>低端设备卡顿或加载失败</td><td>模型按需加载与体积控制，提供加载提示与降级方案</td></tr>
+    <tr><td class="col-key">AI 服务成本与稳定性</td><td>点评或语音不可用、费用超预期</td><td>识别结果缓存、接口限流、超时降级本地话术</td></tr>
+    <tr><td class="col-key">非遗内容准确性</td><td>误导用户，损害文化严肃性</td><td>内容由传承人或专家审校，AI 不编造纹样名称</td></tr>
+    <tr><td class="col-key">订单履约</td><td>定制与打印体验不一致</td><td>明确状态与时效，后台留痕，异常订单人工介入</td></tr>
+    <tr><td class="col-key">版权与隐私</td><td>作品或图片侵权、收货信息泄露</td><td>上传协议与投诉通道，地址脱敏与权限最小化</td></tr>
+  </tbody>
+</table>
+
+<h1 id="section-10">10 验收标准</h1>
+<ul class="body-ul">
+  <li><strong>功能验收</strong>：三条主链路闭环。其一，访客浏览、注册、DIY、发布、展厅互动；其二，作品推送手艺人、状态流转至完成；其三，作品提交打印、后台预览并导出 STL、状态同步。</li>
+  <li><strong>权限验收</strong>：未登录不可创作或下单；用户不可操作他人作品与订单；管理员功能与普通用户隔离。</li>
+  <li><strong>质量验收</strong>：核心接口自动化回归全部通过；桌面与移动端主流尺寸无横向溢出；AI 与语音未配置时主流程不中断。</li>
+  <li><strong>上线验收</strong>：HTTPS 可访问；健康检查正常；备份与回滚可用；管理后台初始密码已修改。</li>
+</ul>
+
+</section>
+
+</body>
+</html>
