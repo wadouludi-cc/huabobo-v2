@@ -3057,6 +3057,48 @@
     return Math.round(yuan * 100) % 100 === 0 ? String(Math.round(yuan)) : yuan.toFixed(2);
   }
 
+  /** 用户追加需求 / 管理员回复的一条记录 */
+  function orderMessageHtml(m) {
+    var isUser = m.role !== 'admin';
+    return (
+      '<div class="admin-order-msg ' +
+      (isUser ? 'is-user' : 'is-admin') +
+      '">' +
+      '<div class="admin-order-msg-head">' +
+      '<span class="admin-order-msg-role">' +
+      (isUser ? '用户新需求' : '管理员回复') +
+      '</span>' +
+      '<time>' +
+      escapeHtml(formatOrderTimeText(m.createdAt)) +
+      '</time>' +
+      '</div>' +
+      '<p class="admin-order-msg-text">' +
+      escapeHtml(m.content || '') +
+      '</p></div>'
+    );
+  }
+
+  /** ISO 时间 → 本地「2026-12-04 18:30」，后台其它地方也复用 */
+  function formatOrderTimeText(value) {
+    if (!value) return '';
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return String(value);
+    function pad(n) {
+      return n < 10 ? '0' + n : '' + n;
+    }
+    return (
+      d.getFullYear() +
+      '-' +
+      pad(d.getMonth() + 1) +
+      '-' +
+      pad(d.getDate()) +
+      ' ' +
+      pad(d.getHours()) +
+      ':' +
+      pad(d.getMinutes())
+    );
+  }
+
   /** 报价旁的一句提示，直接把「用户反馈 → 下一步」讲清楚 */
   function orderPriceTip(o) {
     var cents = Number(o.priceCents || 0);
@@ -3561,6 +3603,10 @@
     var priceCents = Number(o.priceCents || 0);
     var priceLocked = !!o.priceBlocksStatus;
     var priceEditable = o.status === 'pending';
+    var messages = o.messages || [];
+    var userMessageCount = messages.filter(function (m) {
+      return m.role !== 'admin';
+    }).length;
     var statusBtns = ORDER_STATUS.map(function (s) {
       var locked = priceLocked && s.key !== 'pending' && s.key !== o.status;
       return (
@@ -3613,8 +3659,12 @@
       '<dt>用户</dt><dd>' + escapeHtml((o.user && (o.user.nickname || o.user.handle)) || '—') + '</dd>' +
       '<dt>收货地址</dt><dd>' + addressHtml + '</dd>' +
       '<dt>手艺人</dt><dd>' + escapeHtml(o.artisanName || '—') + '</dd>' +
-      '<dt>推送时间</dt><dd>' + escapeHtml(o.createdAt || '') + '</dd>' +
-      '<dt>备注</dt><dd class="order-note-text">' + escapeHtml(o.note || '—') + '</dd>' +
+      '<dt>推送时间</dt><dd>' + escapeHtml(formatOrderTimeText(o.createdAt)) + '</dd>' +
+      '<dt>备注</dt><dd class="order-note-text">' + escapeHtml(o.note || '—') +
+      (userMessageCount
+        ? '<span class="order-msg-badge">用户追加 ' + userMessageCount + ' 条需求</span>'
+        : '') +
+      '</dd>' +
       '<dt>报价</dt><dd class="order-price-cell">' +
       '<div class="order-price-editor">' +
       '<input type="number" id="order-price-input" class="order-price-input" min="0" step="0.01" inputmode="decimal" placeholder="未定价" value="' +
@@ -3643,6 +3693,16 @@
       '</dd>' +
       '</dl>' +
       addressNote +
+      '<h4>用户追加需求' +
+      (messages.length ? '<span class="order-model-count">共 ' + messages.length + ' 条</span>' : '') +
+      '</h4>' +
+      (messages.length
+        ? '<div class="admin-order-thread">' + messages.map(orderMessageHtml).join('') + '</div>'
+        : '<p class="editor-section-hint">用户还没有追加需求。</p>') +
+      '<div class="admin-order-reply">' +
+      '<textarea id="order-reply-input" rows="2" maxlength="500" placeholder="回复用户的新需求…"></textarea>' +
+      '<button type="button" class="btn btn-primary btn-sm" id="btn-order-reply">回复用户</button>' +
+      '</div>' +
       '<h4>更新状态</h4>' +
       '<div class="order-status-actions" id="order-status-actions">' + statusBtns + '</div>' +
       (priceLocked
@@ -3669,6 +3729,12 @@
     if (priceSaveBtn) {
       priceSaveBtn.addEventListener('click', function () {
         saveOrderPrice(o.id, priceSaveBtn);
+      });
+    }
+    var replyBtn = document.getElementById('btn-order-reply');
+    if (replyBtn) {
+      replyBtn.addEventListener('click', function () {
+        replyOrder(o.id, replyBtn);
       });
     }
     /* 提前加载音效，第一次点状态按钮不延迟 */
@@ -3806,6 +3872,31 @@
       .catch(function (err) {
         if (btn) btn.disabled = false;
         alert(err.message || '报价失败');
+      });
+  }
+
+  /** 回复用户追加的需求：写进订单沟通记录，用户在订单详情里能看到 */
+  function replyOrder(id, btn) {
+    var input = document.getElementById('order-reply-input');
+    var text = input ? input.value.trim() : '';
+    if (!text) {
+      alert('写点回复再提交');
+      if (input) input.focus();
+      return;
+    }
+    if (btn) btn.disabled = true;
+    return api('/api/admin/custom-orders/' + encodeURIComponent(id) + '/messages', {
+      method: 'POST',
+      body: { content: text }
+    })
+      .then(function () {
+        if (btn) btn.disabled = false;
+        openOrderDetail(id);
+        loadOrders();
+      })
+      .catch(function (err) {
+        if (btn) btn.disabled = false;
+        alert(err.message || '回复失败');
       });
   }
 

@@ -708,6 +708,15 @@
       return delay(loadCustomOrders());
     },
 
+    /** 本地模式：没有后端就没有订单详情 / 沟通记录 */
+    getMyCustomOrder: function () {
+      return delay(null);
+    },
+
+    addCustomOrderMessage: function () {
+      return delay({ ok: false, message: '提交需求需要连接后台服务' });
+    },
+
     /** 本地模式：没有后端就没有订单点评，返回空列表 / 明确提示 */
     getWorkReviews: function () {
       return delay([]);

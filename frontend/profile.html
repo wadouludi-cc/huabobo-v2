@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户主页 — 指间塑</title>
-  <link rel="stylesheet" href="css/style.css?v=20261204e">
+  <link rel="stylesheet" href="css/style.css?v=20261204g">
 </head>
 <body>
   <header class="site-header">
@@ -172,6 +172,25 @@
     </div>
   </div>
 
+  <div id="profile-ask-dialog" class="profile-dialog" aria-hidden="true">
+    <div class="profile-dialog__panel" role="dialog" aria-labelledby="profile-ask-title">
+      <h3 id="profile-ask-title" class="profile-dialog__title">给手艺人提新需求</h3>
+      <p class="profile-dialog__desc">订单制作中想到的新点子、想加的元素，都可以写在这里。提交后会在订单详情里留下记录，手艺人会看到并回复。</p>
+      <label class="profile-dialog__field">
+        <span>新需求 / 问题</span>
+        <textarea id="order-ask-textarea" class="profile-dialog__input order-ask-textarea" rows="5" maxlength="500" placeholder="例：底座再加一圈小福字，颜色想再红一点；或者想问问大概什么时候能做好"></textarea>
+      </label>
+      <div class="profile-brief-meta">
+        <span id="order-ask-error" class="profile-brief-error" role="alert"></span>
+        <span class="profile-brief-count"><b id="order-ask-length">0</b>/500</span>
+      </div>
+      <div class="profile-dialog__actions">
+        <button type="button" id="order-ask-cancel" class="btn btn-outline">取消</button>
+        <button type="button" id="order-ask-send" class="btn btn-primary">提交需求</button>
+      </div>
+    </div>
+  </div>
+
   <div id="profile-brief-dialog" class="profile-dialog" aria-hidden="true">
     <div class="profile-dialog__panel profile-brief-dialog__panel" role="dialog" aria-labelledby="profile-brief-title">
       <h3 id="profile-brief-title" class="profile-dialog__title">新增作品 · 先说说你的想法</h3>
@@ -218,10 +237,10 @@
   <script src="js/utils.js" defer></script>
   <script src="js/api-config.js?v=20260521"></script>
   <script src="js/db-seed.js" defer></script>
-  <script src="js/api.js?v=20261204d" defer></script>
-  <script src="js/api-remote.js?v=20261204d" defer></script>
+  <script src="js/api.js?v=20261204f" defer></script>
+  <script src="js/api-remote.js?v=20261204f" defer></script>
   <script src="js/camera-utils.js?v=20261204" defer></script>
-  <script src="js/profile-page.js?v=20261204d" defer></script>
+  <script src="js/profile-page.js?v=20261204f" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>

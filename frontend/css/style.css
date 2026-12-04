@@ -1953,6 +1953,38 @@ a.gallery-item:hover,
   display: inline-flex;
 }
 
+/* 整张订单卡片可点开详情 */
+.custom-order-card.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.custom-order-card.is-clickable:hover {
+  border-color: rgba(196, 30, 58, 0.35);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(-1px);
+}
+
+.custom-order-card.is-clickable:focus-visible {
+  outline: 2px solid rgba(196, 30, 58, 0.45);
+  outline-offset: 2px;
+}
+
+.custom-order-ask-btn {
+  white-space: nowrap;
+}
+
+.custom-order-msg-count {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
+.order-ask-textarea {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
 /* 星级 */
 .rating-stars {
   display: inline-flex;
@@ -2035,9 +2067,12 @@ a.gallery-item:hover,
 
   .custom-order-side {
     order: 2;
+    flex: 0 0 calc(100% - 78px);
+    width: calc(100% - 78px);
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px 10px;
     margin-left: 78px;
   }
 
@@ -3766,5 +3801,300 @@ a.news-item:hover {
   /* 移动端 hero 标题一行能放下时不换行：中文无词界，balance 也会从字中断开 */
   .page-hero h1 {
     font-size: clamp(1.5rem, 7vw, 2rem);
+  }
+}
+
+/* —— 订单详情页（order.html）—— */
+.order-detail {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.order-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.order-detail-thumb {
+  width: 96px;
+  height: 96px;
+  flex: 0 0 96px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--bg-alt);
+}
+
+.order-detail-thumb--empty {
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.order-detail-head-main h1 {
+  font-size: 1.5rem;
+  margin-bottom: 6px;
+}
+
+.order-detail-meta {
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.order-detail-status {
+  margin-top: 8px;
+}
+
+.order-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 28px;
+  align-items: start;
+}
+
+.order-panel {
+  padding: 22px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.order-panel h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1.05rem;
+  margin: 0 0 10px;
+}
+
+.order-panel h2:not(:first-child) {
+  margin-top: 24px;
+}
+
+.order-note {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--bg-alt);
+  border-radius: 10px;
+  color: var(--ink-soft);
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.order-thread-count {
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.order-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.order-thread-empty {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.order-msg {
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-alt);
+}
+
+.order-msg.is-user {
+  align-self: flex-end;
+  background: rgba(196, 30, 58, 0.08);
+}
+
+.order-msg.is-admin {
+  align-self: flex-start;
+  background: #eef4f8;
+}
+
+.order-msg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.order-msg-role {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.order-msg.is-user .order-msg-role {
+  color: var(--primary);
+}
+
+.order-msg-head time {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.order-msg-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.order-ask-form {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+.order-ask-form label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.order-ask-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.order-ask-form textarea:focus {
+  outline: none;
+  border-color: rgba(196, 30, 58, 0.5);
+  box-shadow: 0 0 0 3px rgba(196, 30, 58, 0.08);
+}
+
+.order-ask-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.order-ask-count {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+
+.order-ask-msg {
+  margin: 8px 0 0;
+  min-height: 1.2em;
+  font-size: 0.8rem;
+}
+
+.order-ask-msg.is-error {
+  color: var(--primary);
+}
+
+.order-ask-msg.is-ok {
+  color: #1f7a4d;
+}
+
+.order-side {
+  position: sticky;
+  top: calc(var(--nav-h) + 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.order-side-card {
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.order-side-card h3 {
+  font-size: 1rem;
+  margin-bottom: 10px;
+}
+
+.order-side-list {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px 10px;
+  font-size: 0.86rem;
+}
+
+.order-side-list dt {
+  color: var(--ink-soft);
+}
+
+.order-side-list dd {
+  word-break: break-all;
+}
+
+.order-price-amount {
+  font-size: 1.1rem;
+  color: var(--accent);
+}
+
+.order-price-state {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.78rem;
+}
+
+.order-price-state.is-ok {
+  color: #1f7a4d;
+}
+
+.order-price-state.is-bad {
+  color: var(--accent);
+}
+
+.order-price-waiting {
+  color: var(--ink-soft);
+}
+
+.order-side-back {
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .order-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .order-side {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .order-detail-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .order-msg {
+    max-width: 100%;
   }
 }

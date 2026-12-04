@@ -206,6 +206,7 @@
       bindNewWorkDialog();
       bindPhotoUpload();
       bindReviewDialog();
+      bindAskDialog();
       startOrderPolling();
     }
     document.title = user.name + ' — 指间塑';
@@ -349,6 +350,17 @@
     );
   }
 
+  /** 进行中的订单可以随时提新需求；已完成只剩点评 */
+  function orderAskActionHtml(o) {
+    if (o.status === 'completed') return '';
+    return (
+      '<button type="button" class="btn btn-outline btn-sm custom-order-ask-btn" data-ask-order="' +
+      ZJS.escapeAttr(o.id) +
+      '">提需求</button>' +
+      (o.messageCount ? '<span class="custom-order-msg-count">已沟通 ' + o.messageCount + ' 条</span>' : '')
+    );
+  }
+
   function renderCustomOrders(list) {
     var wrap = document.getElementById('my-custom-orders');
     if (!wrap) return;
@@ -364,7 +376,9 @@
         var thumb = workThumbSrc(w);
         customOrdersById[o.id] = o;
         return (
-          '<article class="custom-order-card">' +
+          '<article class="custom-order-card is-clickable" data-order-card="' +
+          ZJS.escapeAttr(o.id) +
+          '" role="link" tabindex="0" title="查看订单详情">' +
           (thumb
             ? '<img class="custom-order-thumb" src="' + ZJS.escapeAttr(thumb) + '" alt="" loading="lazy">'
             : '<div class="custom-order-thumb custom-order-thumb--empty" aria-hidden="true"></div>') +
@@ -398,6 +412,7 @@
           '">' +
           ZJS.escapeHtml(o.statusLabel || o.status || '') +
           '</span>' +
+          orderAskActionHtml(o) +
           orderReviewActionHtml(o) +
           '</div>' +
           '</article>'
@@ -406,6 +421,127 @@
       .join('');
     bindOrderPriceActions(wrap);
     bindOrderReviewActions(wrap);
+    bindOrderAskActions(wrap);
+    bindOrderCardNavigation(wrap);
+  }
+
+  /** 整张白条可点进订单详情；内部按钮点击不跳转 */
+  function bindOrderCardNavigation(wrap) {
+    wrap.querySelectorAll('[data-order-card]').forEach(function (card) {
+      function go() {
+        window.location.href = 'order.html?id=' + encodeURIComponent(card.getAttribute('data-order-card'));
+      }
+      card.addEventListener('click', function (e) {
+        if (e.target.closest('button, a, input, textarea')) return;
+        go();
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          go();
+        }
+      });
+    });
+  }
+
+  function bindOrderAskActions(wrap) {
+    wrap.querySelectorAll('[data-ask-order]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var order = customOrdersById[btn.getAttribute('data-ask-order')];
+        if (order) openAskDialog(order);
+      });
+    });
+  }
+
+  /* —— 提需求弹窗：写清楚后写进订单沟通记录，后台订单详情能看到 —— */
+  var askOrderId = '';
+  var askDialogBound = false;
+
+  function askEls() {
+    return {
+      dialog: document.getElementById('profile-ask-dialog'),
+      input: document.getElementById('order-ask-textarea'),
+      length: document.getElementById('order-ask-length'),
+      error: document.getElementById('order-ask-error'),
+      send: document.getElementById('order-ask-send'),
+      cancel: document.getElementById('order-ask-cancel')
+    };
+  }
+
+  function openAskDialog(order) {
+    var els = askEls();
+    if (!els.dialog) return;
+    askOrderId = order.id;
+    if (els.input) els.input.value = '';
+    if (els.length) els.length.textContent = '0';
+    if (els.error) els.error.textContent = '';
+    if (els.send) {
+      els.send.disabled = false;
+      els.send.textContent = '提交需求';
+    }
+    els.dialog.classList.add('is-open');
+    els.dialog.setAttribute('aria-hidden', 'false');
+    if (els.input) els.input.focus();
+  }
+
+  function closeAskDialog() {
+    var els = askEls();
+    if (!els.dialog) return;
+    els.dialog.classList.remove('is-open');
+    els.dialog.setAttribute('aria-hidden', 'true');
+  }
+
+  function submitAsk() {
+    var els = askEls();
+    var text = els.input ? els.input.value.trim() : '';
+    if (!text) {
+      if (els.error) els.error.textContent = '写点需求或问题再提交';
+      if (els.input) els.input.focus();
+      return;
+    }
+    if (typeof Api.addCustomOrderMessage !== 'function') {
+      if (els.error) els.error.textContent = '当前版本不支持提交，请刷新页面重试';
+      return;
+    }
+    if (els.send) {
+      els.send.disabled = true;
+      els.send.textContent = '提交中…';
+    }
+    Api.addCustomOrderMessage(askOrderId, text).then(function (res) {
+      if (els.send) {
+        els.send.disabled = false;
+        els.send.textContent = '提交需求';
+      }
+      if (!res || !res.ok) {
+        if (els.error) els.error.textContent = (res && res.message) || '提交失败，请稍后重试';
+        return;
+      }
+      closeAskDialog();
+      refreshCustomOrders();
+      alert('已提交，手艺人会在订单详情里看到你的新需求。');
+    });
+  }
+
+  function bindAskDialog() {
+    if (askDialogBound) return;
+    var els = askEls();
+    if (!els.dialog) return;
+    askDialogBound = true;
+    if (els.input) {
+      els.input.addEventListener('input', function () {
+        if (els.length) els.length.textContent = String(els.input.value.length);
+        if (els.error) els.error.textContent = '';
+      });
+    }
+    if (els.send) els.send.addEventListener('click', submitAsk);
+    if (els.cancel) els.cancel.addEventListener('click', closeAskDialog);
+    els.dialog.addEventListener('click', function (e) {
+      if (e.target === els.dialog) closeAskDialog();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && els.dialog.classList.contains('is-open')) closeAskDialog();
+    });
   }
 
   /* —— 订单点评：五星 + 文字 + 拍照 / 相册照片 —— */

@@ -215,6 +215,22 @@ const orderReviews = pgTable(
   ]
 );
 
+/** 订单沟通：用户追加需求 / 手艺人（管理员）回复，按时间顺序展示 */
+const orderMessages = pgTable(
+  'order_messages',
+  {
+    id: text('id').primaryKey(),
+    orderId: text('order_id').notNull(),
+    /** user 用户追加的需求或问题 / admin 手艺人或管理员回复 */
+    role: text('role').notNull().default('user'),
+    /** 留言人（管理员回复时为空） */
+    userId: text('user_id').notNull().default(''),
+    content: text('content').notNull().default(''),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull()
+  },
+  (t) => [index('order_messages_order_idx').on(t.orderId)]
+);
+
 /** 用户默认收货地址：新订单自动采用，一个用户一条 */
 const userAddresses = pgTable(
   'user_addresses',
@@ -269,6 +285,7 @@ module.exports = {
   printOrders,
   customOrders,
   orderReviews,
+  orderMessages,
   userAddresses,
   addressChangeRequests
 };

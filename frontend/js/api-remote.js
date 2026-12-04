@@ -601,6 +601,41 @@
       });
   };
 
+  /** 单笔定制订单详情（仅本人）：含需求记录与沟通记录 */
+  Api.getMyCustomOrder = function (orderId) {
+    if (!orderId) return delay(null);
+    return http('/api/custom-orders/' + encodeURIComponent(orderId))
+      .then(function (res) {
+        var o = (res && res.data) || null;
+        if (!o) return null;
+        if (o.work) o.work.image = resolveImageUrl(o.work.image);
+        if (o.review && o.review.images) {
+          o.review.images = o.review.images.map(function (img) {
+            return resolveImageUrl(img);
+          });
+        }
+        return o;
+      })
+      .catch(function () {
+        return null;
+      });
+  };
+
+  /** 给订单追加需求 / 提问，后台订单详情里能看到并回复 */
+  Api.addCustomOrderMessage = function (orderId, content) {
+    if (!orderId) return delay({ ok: false, message: '参数错误' });
+    return http('/api/custom-orders/' + encodeURIComponent(orderId) + '/messages', {
+      method: 'POST',
+      json: { content: String(content || '') }
+    })
+      .then(function (res) {
+        return { ok: true, message: (res && res.data) || null };
+      })
+      .catch(function (err) {
+        return { ok: false, message: friendlyFetchError(err) || err.message || '提交失败' };
+      });
+  };
+
   /** 用户对定制订单报价表态：response = 'accept'（合适）| 'reject'（不合适） */
   Api.respondCustomOrderPrice = function (orderId, response) {
     if (!orderId || !response) return delay({ ok: false, message: '参数错误' });

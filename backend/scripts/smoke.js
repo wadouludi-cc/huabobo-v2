@@ -613,6 +613,42 @@ async function req(method, path, body, token) {
       r.data
     );
 
+    // 订单沟通：用户追加需求 → 后台看到并回复 → 用户详情能看到回复
+    r = await req('POST', '/api/custom-orders/' + coid + '/messages', { content: '想再加两只小喜鹊' }, utoken);
+    check('order message 201', r.status === 201 && r.data.data.role === 'user', r.data);
+    r = await req('POST', '/api/custom-orders/' + coid + '/messages', { content: '乱写' }, btoken);
+    check('other user cannot message order 403', r.status === 403, r.status);
+
+    r = await req('GET', '/api/custom-orders/' + coid, undefined, utoken);
+    check('order detail returns messages', r.status === 200 && (r.data.data.messages || []).length === 1, r.data);
+    r = await req('GET', '/api/custom-orders/' + coid, undefined, btoken);
+    check('other user cannot view order detail 403', r.status === 403, r.status);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    r = await req('POST', '/api/admin/custom-orders/' + coid + '/messages', { content: '可以加，工期多两天' }, token);
+    check('admin reply 201', r.status === 201 && r.data.data.role === 'admin', r.data);
+
+    r = await req('GET', '/api/custom-orders/' + coid, undefined, utoken);
+    const detailMsgs = (r.data.data && r.data.data.messages) || [];
+    check(
+      'user sees admin reply after own message',
+      detailMsgs.length === 2 && detailMsgs[0].role === 'user' && detailMsgs[1].role === 'admin',
+      detailMsgs
+    );
+
+    r = await req('GET', '/api/custom-orders/mine', undefined, utoken);
+    const mineWithMsg = ((r.data.data && r.data.data.list) || []).find(function (o) {
+      return o.id === coid;
+    });
+    check('my orders carry message count', !!mineWithMsg && mineWithMsg.messageCount === 2, mineWithMsg);
+
+    r = await req('GET', '/api/admin/custom-orders/' + coid, undefined, token);
+    check(
+      'admin order detail carries messages',
+      r.status === 200 && (r.data.data.messages || []).length === 2,
+      r.data.data
+    );
+
     r = await req('DELETE', '/api/admin/custom-orders/' + coid, undefined, token);
     check('admin custom order delete 200', r.status === 200 && r.data.ok === true, r);
     r = await req('GET', '/api/custom-orders/mine', undefined, utoken);

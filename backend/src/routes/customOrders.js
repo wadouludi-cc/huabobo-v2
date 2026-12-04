@@ -98,6 +98,26 @@ function reviewFields(row) {
   };
 }
 
+/* —— 订单沟通（追加需求 / 回复） —— */
+function mapMessage(row) {
+  return {
+    id: row.id,
+    role: row.role === 'admin' ? 'admin' : 'user',
+    content: row.content || '',
+    createdAt: formatDateTime(row.createdAt)
+  };
+}
+
+async function loadOrderMessages(orderId) {
+  const { orderMessages } = dbm.schema;
+  const rows = await dbm.db
+    .select()
+    .from(orderMessages)
+    .where(eq(orderMessages.orderId, orderId))
+    .orderBy(orderMessages.createdAt);
+  return rows.map(mapMessage);
+}
+
 function studioOf(stored) {
   if (!stored) return null;
   try {
@@ -332,7 +352,7 @@ router.get(
   requireDb,
   requireUser,
   asyncHandler(async function (req, res) {
-    const { customOrders, works, orderReviews } = dbm.schema;
+    const { customOrders, works, orderReviews, orderMessages } = dbm.schema;
     const rows = await dbm.db
       .select()
       .from(customOrders)
@@ -349,9 +369,19 @@ router.get(
 
     const orderIds = rows.map(function (r) { return r.id; });
     const reviewMap = {};
+    const messageStats = {};
     if (orderIds.length) {
       const rs = await dbm.db.select().from(orderReviews).where(inArray(orderReviews.orderId, orderIds));
       rs.forEach(function (r) { reviewMap[r.orderId] = reviewFields(r); });
+      const ms = await dbm.db
+        .select({ orderId: orderMessages.orderId, role: orderMessages.role })
+        .from(orderMessages)
+        .where(inArray(orderMessages.orderId, orderIds));
+      ms.forEach(function (m) {
+        const stat = messageStats[m.orderId] || (messageStats[m.orderId] = { total: 0, admin: 0 });
+        stat.total += 1;
+        if (m.role === 'admin') stat.admin += 1;
+      });
     }
 
     res.json({
@@ -371,13 +401,109 @@ router.get(
               createdAt: formatDateTime(o.createdAt),
               updatedAt: formatDateTime(o.updatedAt),
               work: compactWork(workMap[o.workId]),
-              review: reviewMap[o.id] || null
+              review: reviewMap[o.id] || null,
+              messageCount: (messageStats[o.id] && messageStats[o.id].total) || 0,
+              adminMessageCount: (messageStats[o.id] && messageStats[o.id].admin) || 0
             },
             priceFields(o)
           );
         })
       }
     });
+  })
+);
+
+/** GET /api/custom-orders/:id — 订单详情（仅本人）：需求记录 + 沟通记录 */
+router.get(
+  '/:id',
+  requireDb,
+  requireUser,
+  asyncHandler(async function (req, res) {
+    const { customOrders, works, orderReviews } = dbm.schema;
+    const rows = await dbm.db
+      .select()
+      .from(customOrders)
+      .where(eq(customOrders.id, req.params.id))
+      .limit(1);
+    const o = rows[0];
+    if (!o) return res.status(404).json({ ok: false, message: '订单不存在' });
+    if (String(o.userId) !== String(req.userId)) {
+      return res.status(403).json({ ok: false, message: '只能查看自己的订单' });
+    }
+
+    let work = null;
+    if (o.workId) {
+      const ws = await dbm.db.select().from(works).where(eq(works.id, o.workId)).limit(1);
+      if (ws.length) {
+        work = compactWork(ws[0]);
+        work.desc = ws[0].desc || '';
+        work.workType = ws[0].workType || 'model';
+        work.status = ws[0].status || '';
+      }
+    }
+
+    const [messages, reviewRows] = await Promise.all([
+      loadOrderMessages(o.id),
+      dbm.db.select().from(orderReviews).where(eq(orderReviews.orderId, o.id)).limit(1)
+    ]);
+
+    res.json({
+      ok: true,
+      data: Object.assign(
+        {
+          id: o.id,
+          workId: o.workId,
+          artisanId: o.artisanId,
+          artisanName: o.artisanName,
+          note: o.note,
+          status: o.status,
+          statusLabel: STATUS_LABEL[o.status] || o.status,
+          ship: { name: o.shipName || '', phone: o.shipPhone || '', address: o.shipAddress || '' },
+          createdAt: formatDateTime(o.createdAt),
+          updatedAt: formatDateTime(o.updatedAt),
+          work: work,
+          messages: messages,
+          review: reviewRows.length ? reviewFields(reviewRows[0]) : null
+        },
+        priceFields(o)
+      )
+    });
+  })
+);
+
+/** POST /api/custom-orders/:id/messages — 用户追加需求 / 提问，后台订单详情里能看到并回复 */
+router.post(
+  '/:id/messages',
+  requireDb,
+  requireUser,
+  asyncHandler(async function (req, res) {
+    const { customOrders, orderMessages } = dbm.schema;
+    const content = String((req.body && req.body.content) || '').trim().slice(0, 500);
+    if (!content) {
+      return res.status(400).json({ ok: false, message: '写点需求或问题再提交' });
+    }
+    const rows = await dbm.db
+      .select()
+      .from(customOrders)
+      .where(eq(customOrders.id, req.params.id))
+      .limit(1);
+    const o = rows[0];
+    if (!o) return res.status(404).json({ ok: false, message: '订单不存在' });
+    if (String(o.userId) !== String(req.userId)) {
+      return res.status(403).json({ ok: false, message: '只能给自己的订单留言' });
+    }
+
+    const row = {
+      id: newId(),
+      orderId: o.id,
+      role: 'user',
+      userId: String(req.userId),
+      content: content,
+      createdAt: nowMs()
+    };
+    await dbm.db.insert(orderMessages).values(row);
+    await dbm.db.update(customOrders).set({ updatedAt: row.createdAt }).where(eq(customOrders.id, o.id));
+    res.status(201).json({ ok: true, data: mapMessage(row) });
   })
 );
 
@@ -517,6 +643,7 @@ admin.get(
         ...priceFields(o),
         priceBlocksStatus: priceBlocksStatus(o),
         review: reviewRows.length ? reviewFields(reviewRows[0]) : null,
+        messages: await loadOrderMessages(o.id),
         work: work,
         user: user
       }
@@ -604,13 +731,47 @@ admin.patch(
   })
 );
 
+/** POST /api/admin/custom-orders/:id/messages — 管理员/手艺人回复用户的新需求 */
+admin.post(
+  '/:id/messages',
+  asyncHandler(async function (req, res) {
+    const { customOrders, orderMessages } = dbm.schema;
+    const content = String((req.body && req.body.content) || '').trim().slice(0, 500);
+    if (!content) {
+      return res.status(400).json({ ok: false, message: '写点回复再提交' });
+    }
+    const rows = await dbm.db
+      .select()
+      .from(customOrders)
+      .where(eq(customOrders.id, req.params.id))
+      .limit(1);
+    if (!rows.length) return res.status(404).json({ ok: false, message: '订单不存在' });
+
+    const row = {
+      id: newId(),
+      orderId: req.params.id,
+      role: 'admin',
+      userId: '',
+      content: content,
+      createdAt: nowMs()
+    };
+    await dbm.db.insert(orderMessages).values(row);
+    await dbm.db
+      .update(customOrders)
+      .set({ updatedAt: row.createdAt })
+      .where(eq(customOrders.id, req.params.id));
+    res.status(201).json({ ok: true, data: mapMessage(row) });
+  })
+);
+
 /** DELETE /api/admin/custom-orders/:id — 删除订单，用户「我的」页面同步不再显示 */
 admin.delete(
   '/:id',
   asyncHandler(async function (req, res) {
-    const { customOrders } = dbm.schema;
+    const { customOrders, orderMessages } = dbm.schema;
     const rows = await dbm.db.select().from(customOrders).where(eq(customOrders.id, req.params.id)).limit(1);
     if (!rows.length) return res.status(404).json({ ok: false, message: '订单不存在或已被删除' });
+    await dbm.db.delete(orderMessages).where(eq(orderMessages.orderId, req.params.id));
     await dbm.db.delete(customOrders).where(eq(customOrders.id, req.params.id));
     res.json({ ok: true, message: '已删除' });
   })
