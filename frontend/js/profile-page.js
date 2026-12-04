@@ -1149,53 +1149,49 @@
     updateBriefCount();
   }
 
-  /** 进入工作台的确认音效：两声上行短音，Web Audio 现场合成，无需额外音频文件 */
+  /** 进入工作台的确认音效：沿用接单提示音 audio/order-push.mp3 */
+  var ENTER_SOUND_SRC = 'audio/order-push.mp3';
+  var enterSound = null;
+
+  function getEnterSound() {
+    if (!enterSound) {
+      try {
+        enterSound = new Audio(ENTER_SOUND_SRC);
+        enterSound.preload = 'auto';
+        enterSound.volume = 0.85;
+      } catch (e) {
+        enterSound = null;
+      }
+    }
+    return enterSound;
+  }
+
   function playEnterSound() {
     return new Promise(function (resolve) {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) {
-        resolve();
-        return;
-      }
-      var ctx;
-      try {
-        ctx = new Ctx();
-      } catch (e) {
+      var a = getEnterSound();
+      if (!a) {
         resolve();
         return;
       }
       var done = false;
+      var timer = null;
       function finish() {
         if (done) return;
         done = true;
-        try {
-          ctx.close();
-        } catch (e) {}
+        if (timer) {
+          window.clearTimeout(timer);
+          timer = null;
+        }
         resolve();
       }
       try {
-        if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
-        var start = ctx.currentTime + 0.02;
-        [
-          { freq: 587.33, at: 0, dur: 0.34, peak: 0.16 },
-          { freq: 880, at: 0.11, dur: 0.46, peak: 0.2 }
-        ].forEach(function (note) {
-          var osc = ctx.createOscillator();
-          var gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(note.freq, start + note.at);
-          gain.gain.setValueAtTime(0.0001, start + note.at);
-          gain.gain.exponentialRampToValueAtTime(note.peak, start + note.at + 0.018);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + note.at + note.dur);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(start + note.at);
-          osc.stop(start + note.at + note.dur + 0.03);
-        });
-        window.setTimeout(finish, 620);
-      } catch (e) {
-        finish();
-      }
+        a.currentTime = 0;
+      } catch (e) {}
+      /* 音频有 2 秒多，不用等放完：响到主要部分（约 0.7s）就进工作台 */
+      timer = window.setTimeout(finish, 700);
+      a.onended = finish;
+      var p = a.play();
+      if (p && typeof p.catch === 'function') p.catch(finish);
     });
   }
 
