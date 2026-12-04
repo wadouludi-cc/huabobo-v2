@@ -3099,6 +3099,154 @@
     );
   }
 
+  /* —— 订单里的渲染图：自动裁掉大片空白，让模型撑满照片 —— */
+  var reframedImageCache = {};
+
+  function applyReframe(el) {
+    if (!el || el.dataset.reframed) return;
+    el.dataset.reframed = '1';
+    var src = el.getAttribute('src');
+    reframeRenderImage(src).then(function (next) {
+      if (next && next !== src) el.src = next;
+    });
+  }
+
+  function reframeRenderImage(src) {
+    return new Promise(function (resolve) {
+      if (!src) {
+        resolve('');
+        return;
+      }
+      if (reframedImageCache[src] !== undefined) {
+        resolve(reframedImageCache[src]);
+        return;
+      }
+      var probe = new Image();
+      probe.crossOrigin = 'anonymous';
+      probe.onload = function () {
+        var out = '';
+        try {
+          out = cropToContent(probe);
+        } catch (e) {
+          out = '';
+        }
+        reframedImageCache[src] = out || src;
+        resolve(reframedImageCache[src]);
+      };
+      probe.onerror = function () {
+        reframedImageCache[src] = src;
+        resolve(src);
+      };
+      probe.src = src;
+    });
+  }
+
+  /** 纯色底的渲染图 → 按内容裁切并居中放大；真实照片（四周颜色杂乱）原样返回 */
+  function cropToContent(img) {
+    var iw = img.naturalWidth;
+    var ih = img.naturalHeight;
+    if (!iw || !ih) return '';
+
+    var scale = Math.min(1, 720 / Math.max(iw, ih));
+    var w = Math.max(1, Math.round(iw * scale));
+    var h = Math.max(1, Math.round(ih * scale));
+    var work = document.createElement('canvas');
+    work.width = w;
+    work.height = h;
+    var wctx = work.getContext('2d');
+    wctx.drawImage(img, 0, 0, w, h);
+    var data = wctx.getImageData(0, 0, w, h).data;
+
+    function px(x, y) {
+      var i = (y * w + x) * 4;
+      return [data[i], data[i + 1], data[i + 2], data[i + 3]];
+    }
+    var bgPx = px(1, 1);
+    /* 透明底的 PNG 用米色兜底，方块里才不会出现黑底 */
+    var bg = bgPx[3] < 16 ? [243, 235, 224] : [bgPx[0], bgPx[1], bgPx[2]];
+    function diff(p) {
+      if (p[3] < 16) return 0;
+      var dr = p[0] - bg[0];
+      var dg = p[1] - bg[1];
+      var db = p[2] - bg[2];
+      return Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+
+    /* 只有四周几乎同一底色的渲染图才裁，实拍照片不动 */
+    var borderTotal = 0;
+    var borderFlat = 0;
+    var step = Math.max(1, Math.round(Math.max(w, h) / 160));
+    function checkBorderPixel(x, y) {
+      borderTotal += 1;
+      if (diff(px(x, y)) < 24) borderFlat += 1;
+    }
+    for (var bx = 0; bx < w; bx += step) {
+      checkBorderPixel(bx, 0);
+      checkBorderPixel(bx, h - 1);
+    }
+    for (var by = 0; by < h; by += step) {
+      checkBorderPixel(0, by);
+      checkBorderPixel(w - 1, by);
+    }
+    if (!borderTotal || borderFlat / borderTotal < 0.75) return '';
+
+    var minX = w;
+    var minY = h;
+    var maxX = -1;
+    var maxY = -1;
+    for (var y = 0; y < h; y += 2) {
+      for (var x = 0; x < w; x += 2) {
+        if (diff(px(x, y)) > 28) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < 0 || maxY < 0) return '';
+
+    var bw = maxX - minX + 1;
+    var bh = maxY - minY + 1;
+    /* 本来就已经撑满，或者只有零星噪点，都不用动 */
+    if (bw * bh >= w * h * 0.88) return '';
+    if (bw < w * 0.08 || bh < h * 0.08) return '';
+
+    var outSize = 720;
+    var pad = 0.04;
+    var inner = outSize * (1 - pad * 2);
+    var k = Math.min(inner / bw, inner / bh);
+    var dw = bw * k;
+    var dh = bh * k;
+    var out = document.createElement('canvas');
+    out.width = outSize;
+    out.height = outSize;
+    var octx = out.getContext('2d');
+    octx.fillStyle = 'rgb(' + bg[0] + ',' + bg[1] + ',' + bg[2] + ')';
+    octx.fillRect(0, 0, outSize, outSize);
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(
+      img,
+      (minX / w) * iw,
+      (minY / h) * ih,
+      (bw / w) * iw,
+      (bh / h) * ih,
+      (outSize - dw) / 2,
+      (outSize - dh) / 2,
+      dw,
+      dh
+    );
+    return out.toDataURL('image/jpeg', 0.9);
+  }
+
+  /** 作品封面 + 单件模型照片都处理一遍 */
+  function reframeOrderImages(scope) {
+    if (!scope) return;
+    var cover = scope.querySelector('.order-detail-photo img');
+    if (cover) applyReframe(cover);
+    scope.querySelectorAll('#order-model-grid img.order-model-thumb').forEach(applyReframe);
+  }
+
   /** 报价旁的一句提示，直接把「用户反馈 → 下一步」讲清楚 */
   function orderPriceTip(o) {
     var cents = Number(o.priceCents || 0);
@@ -3736,6 +3884,9 @@
       '</div>' +
       '</div></div>';
 
+    /* 先处理作品封面；下面的模型照片在 grid 渲染完后再处理一次 */
+    reframeOrderImages(body);
+
     body.querySelectorAll('[data-order-status]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var key = btn.getAttribute('data-order-status');
@@ -3833,6 +3984,7 @@
         '</p></div>';
     }
     grid.innerHTML = html;
+    reframeOrderImages(body);
 
     /* 缩略图缺失/被删/坏图时：能拿到 GLB 就退回浏览器生成，拿不到才显示占位 */
     function fallbackThumb(img) {
