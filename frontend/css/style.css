@@ -2301,6 +2301,20 @@ a.gallery-item:hover,
   flex-shrink: 0;
 }
 
+/* 「新增作品」与「上传我的花饽饽图片」并排 */
+.profile-works-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.profile-photo-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .profile-new-work-btn::before {
   content: '+';
   font-size: 1.05em;

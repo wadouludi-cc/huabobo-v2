@@ -153,22 +153,12 @@
         : '') +
       (ZJS.t ? ZJS.t('profile.works') : ' 件') +
       '</p>' +
-      '<div class="profile-cta-row">' +
-      '<a href="digital.html" class="btn btn-primary">' +
       (isSelf
-        ? ZJS.t
-          ? ZJS.t('profile.cta')
-          : '去数字化体验创作'
-        : ZJS.t
-          ? ZJS.t('profile.ctaOther')
-          : '我也要 DIY 创作') +
-      '</a>' +
-      (isSelf && typeof Api.savePhotoWork === 'function'
-        ? '<button type="button" id="profile-photo-upload-btn" class="btn btn-outline profile-photo-upload-btn">' +
-          (ZJS.t ? ZJS.t('profile.photoUpload') : '上传我的花饽饽图片') +
-          '</button>'
-        : '') +
-      '</div>' +
+        ? ''
+        : '<div class="profile-cta-row">' +
+          '<a href="digital.html" class="btn btn-primary">' +
+          (ZJS.t ? ZJS.t('profile.ctaOther') : '我也要 DIY 创作') +
+          '</a></div>') +
       '</div></div>' +
       (isSelf
         ? '<h2 class="section-title">正在定制的真实花饽饽订单</h2>' +
@@ -187,9 +177,16 @@
           : 'TA 的 DIY 作品集') +
       '</h2>' +
       (isSelf
-        ? '<button type="button" id="profile-new-work-btn" class="btn btn-primary btn-sm profile-new-work-btn">' +
+        ? '<div class="profile-works-actions">' +
+          '<button type="button" id="profile-new-work-btn" class="btn btn-primary btn-sm profile-new-work-btn">' +
           (ZJS.t ? ZJS.t('profile.newWork') : '新增作品') +
-          '</button>'
+          '</button>' +
+          (typeof Api.savePhotoWork === 'function'
+            ? '<button type="button" id="profile-photo-upload-btn" class="btn btn-outline btn-sm profile-photo-upload-btn">' +
+              (ZJS.t ? ZJS.t('profile.photoUpload') : '上传我的花饽饽图片') +
+              '</button>'
+            : '') +
+          '</div>'
         : '') +
       '</div>' +
       '<div class="author-works-grid" id="my-works-grid">' + worksHtml + '</div>' +
