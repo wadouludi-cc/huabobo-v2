@@ -7,6 +7,7 @@ const requireDb = require('../middleware/requireDb');
 const { requireUser } = require('../middleware/userAuth');
 const { requireAdmin } = require('../middleware/auth');
 const { formatDateTime } = require('../utils/url');
+const { persistDataImage, normalizeWorkImage } = require('../utils/workImage');
 
 const router = express.Router();
 const admin = express.Router();
@@ -56,6 +57,45 @@ function priceBlocksStatus(order) {
     Number(order.priceCents || 0) > 0 &&
     order.priceResponse !== 'accepted'
   );
+}
+
+/* —— 订单点评 —— */
+const MAX_REVIEW_IMAGES = 6;
+
+function parseReviewImages(raw) {
+  try {
+    const arr = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
+    return Array.isArray(arr)
+      ? arr.filter(function (s) {
+          return typeof s === 'string' && s;
+        })
+      : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+/** 点评照片统一转成可访问的绝对地址（库里存 /uploads/reviews/...） */
+function reviewImagesForResponse(raw) {
+  return parseReviewImages(raw)
+    .map(function (img) {
+      return normalizeWorkImage(img);
+    })
+    .filter(Boolean);
+}
+
+function reviewFields(row) {
+  return {
+    id: row.id,
+    orderId: row.orderId,
+    workId: row.workId,
+    userId: row.userId,
+    rating: Number(row.rating || 0),
+    content: row.content || '',
+    images: reviewImagesForResponse(row.images),
+    createdAt: formatDateTime(row.createdAt),
+    updatedAt: formatDateTime(row.updatedAt)
+  };
 }
 
 function studioOf(stored) {
@@ -206,13 +246,93 @@ router.post(
   })
 );
 
+/** POST /api/custom-orders/:id/review — 已完成订单点评：五星 + 文字 + 照片，一个订单一条可修改 */
+router.post(
+  '/:id/review',
+  requireDb,
+  requireUser,
+  asyncHandler(async function (req, res) {
+    const { customOrders, orderReviews } = dbm.schema;
+    const body = req.body || {};
+    const rating = Math.round(Number(body.rating));
+    if (!isFinite(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({ ok: false, message: '请选择 1-5 星' });
+    }
+    const content = String(body.content || '').trim().slice(0, 300);
+    const rows = await dbm.db
+      .select()
+      .from(customOrders)
+      .where(eq(customOrders.id, req.params.id))
+      .limit(1);
+    const order = rows[0];
+    if (!order) return res.status(404).json({ ok: false, message: '订单不存在' });
+    if (String(order.userId) !== String(req.userId)) {
+      return res.status(403).json({ ok: false, message: '只能点评自己的订单' });
+    }
+    if (order.status !== 'completed') {
+      return res.status(400).json({ ok: false, message: '订单完成后才能点评' });
+    }
+
+    /* 新拍/新选的图是 dataURL，落成 /uploads/reviews 下的文件；已有图片原样保留 */
+    const rawImages = Array.isArray(body.images) ? body.images : [];
+    const images = [];
+    for (let i = 0; i < rawImages.length && images.length < MAX_REVIEW_IMAGES; i++) {
+      const img = rawImages[i];
+      if (typeof img !== 'string' || !img) continue;
+      if (img.indexOf('data:image') >= 0) {
+        const saved = persistDataImage(img, 'reviews', order.id);
+        if (saved) images.push(saved);
+      } else if (img.indexOf('/uploads/') >= 0) {
+        images.push(img.slice(img.indexOf('/uploads/')));
+      }
+    }
+
+    const now = nowMs();
+    const imagesJson = JSON.stringify(images);
+    const existing = await dbm.db
+      .select()
+      .from(orderReviews)
+      .where(eq(orderReviews.orderId, order.id))
+      .limit(1);
+
+    let review;
+    if (existing.length) {
+      await dbm.db
+        .update(orderReviews)
+        .set({ rating: rating, content: content, images: imagesJson, updatedAt: now })
+        .where(eq(orderReviews.id, existing[0].id));
+      review = Object.assign({}, existing[0], {
+        rating: rating,
+        content: content,
+        images: imagesJson,
+        updatedAt: now
+      });
+    } else {
+      review = {
+        id: newId(),
+        orderId: order.id,
+        workId: order.workId || '',
+        userId: String(req.userId),
+        rating: rating,
+        content: content,
+        images: imagesJson,
+        createdAt: now,
+        updatedAt: now
+      };
+      await dbm.db.insert(orderReviews).values(review);
+    }
+
+    res.status(existing.length ? 200 : 201).json({ ok: true, data: reviewFields(review) });
+  })
+);
+
 /** GET /api/custom-orders/mine — 当前用户的定制订单（含作品封面，不含 3D 大字段） */
 router.get(
   '/mine',
   requireDb,
   requireUser,
   asyncHandler(async function (req, res) {
-    const { customOrders, works } = dbm.schema;
+    const { customOrders, works, orderReviews } = dbm.schema;
     const rows = await dbm.db
       .select()
       .from(customOrders)
@@ -225,6 +345,13 @@ router.get(
     if (workIds.length) {
       const ws = await dbm.db.select().from(works).where(inArray(works.id, workIds));
       ws.forEach(function (w) { workMap[w.id] = w; });
+    }
+
+    const orderIds = rows.map(function (r) { return r.id; });
+    const reviewMap = {};
+    if (orderIds.length) {
+      const rs = await dbm.db.select().from(orderReviews).where(inArray(orderReviews.orderId, orderIds));
+      rs.forEach(function (r) { reviewMap[r.orderId] = reviewFields(r); });
     }
 
     res.json({
@@ -243,7 +370,8 @@ router.get(
               ship: { name: o.shipName || '', phone: o.shipPhone || '', address: o.shipAddress || '' },
               createdAt: formatDateTime(o.createdAt),
               updatedAt: formatDateTime(o.updatedAt),
-              work: compactWork(workMap[o.workId])
+              work: compactWork(workMap[o.workId]),
+              review: reviewMap[o.id] || null
             },
             priceFields(o)
           );
@@ -311,12 +439,17 @@ admin.get(
 admin.get(
   '/:id',
   asyncHandler(async function (req, res) {
-    const { customOrders, works, users } = dbm.schema;
+    const { customOrders, works, users, orderReviews } = dbm.schema;
     const rows = await dbm.db.select().from(customOrders).where(eq(customOrders.id, req.params.id)).limit(1);
     if (!rows.length) {
       return res.status(404).json({ ok: false, message: '订单不存在' });
     }
     const o = rows[0];
+    const reviewRows = await dbm.db
+      .select()
+      .from(orderReviews)
+      .where(eq(orderReviews.orderId, o.id))
+      .limit(1);
     let work = null;
     let user = null;
     if (o.workId) {
@@ -383,6 +516,7 @@ admin.get(
         updatedAt: formatDateTime(o.updatedAt),
         ...priceFields(o),
         priceBlocksStatus: priceBlocksStatus(o),
+        review: reviewRows.length ? reviewFields(reviewRows[0]) : null,
         work: work,
         user: user
       }

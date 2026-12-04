@@ -193,6 +193,28 @@ const customOrders = pgTable(
   ]
 );
 
+/** 订单点评：一个已完成订单一条，展示在作品详情的「互动」里 */
+const orderReviews = pgTable(
+  'order_reviews',
+  {
+    id: text('id').primaryKey(),
+    orderId: text('order_id').notNull(),
+    workId: text('work_id').notNull().default(''),
+    userId: text('user_id').notNull().default(''),
+    /** 1-5 星 */
+    rating: integer('rating').notNull().default(5),
+    content: text('content').notNull().default(''),
+    /** 点评照片，JSON 数组，存 /uploads/reviews/... 路径 */
+    images: text('images').notNull().default('[]'),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull()
+  },
+  (t) => [
+    uniqueIndex('order_reviews_order_idx').on(t.orderId),
+    index('order_reviews_work_idx').on(t.workId)
+  ]
+);
+
 /** 用户默认收货地址：新订单自动采用，一个用户一条 */
 const userAddresses = pgTable(
   'user_addresses',
@@ -246,6 +268,7 @@ module.exports = {
   aboutPages,
   printOrders,
   customOrders,
+  orderReviews,
   userAddresses,
   addressChangeRequests
 };

@@ -708,6 +708,15 @@
       return delay(loadCustomOrders());
     },
 
+    /** 本地模式：没有后端就没有订单点评，返回空列表 / 明确提示 */
+    getWorkReviews: function () {
+      return delay([]);
+    },
+
+    saveOrderReview: function () {
+      return delay({ ok: false, message: '点评需要连接后台服务' });
+    },
+
     /** 本地模式：对定制订单报价表态（accept 合适 / reject 不合适） */
     respondCustomOrderPrice: function (orderId, response) {
       var list = loadCustomOrders();

@@ -562,6 +562,57 @@ async function req(method, path, body, token) {
       r.data
     );
 
+    // 点评：订单完成后五星 + 照片；没发布到展厅的作品只有作者本人能看到点评
+    r = await req('PATCH', '/api/admin/custom-orders/' + coid, { status: 'completed' }, token);
+    check('order completed for review', r.status === 200 && r.data.data.status === 'completed', r.data);
+
+    const reviewImg = 'data:image/png;base64,' + PNG.toString('base64');
+    r = await req('POST', '/api/custom-orders/' + coid + '/review', {
+      rating: 5,
+      content: '实物比图片还好看，手艺很细',
+      images: [reviewImg]
+    }, btoken);
+    check('other user cannot review order 403', r.status === 403, r.status);
+
+    r = await req('POST', '/api/custom-orders/' + coid + '/review', {
+      rating: 5,
+      content: '实物比图片还好看，手艺很细',
+      images: [reviewImg]
+    }, utoken);
+    check(
+      'review created 201',
+      r.status === 201 && r.data.data.rating === 5 && (r.data.data.images || []).length === 1,
+      r.data
+    );
+    check(
+      'review image persisted to uploads',
+      ((r.data.data.images || [])[0] || '').indexOf('/uploads/reviews/') >= 0,
+      r.data.data
+    );
+
+    r = await req('GET', '/api/works/' + cwid + '/reviews');
+    check('private work reviews hidden from guests', r.status === 200 && (r.data.data || []).length === 0, r.data);
+    r = await req('GET', '/api/works/' + cwid + '/reviews', undefined, utoken);
+    check('owner sees private work reviews', r.status === 200 && (r.data.data || []).length === 1, r.data);
+
+    r = await req('POST', '/api/works', { id: cwid, title: 'CI定制作品', publish: true }, utoken);
+    check('publish work for review visibility', r.status === 201, r);
+    r = await req('GET', '/api/works/' + cwid + '/reviews');
+    check('published work reviews public', r.status === 200 && (r.data.data || []).length === 1, r.data);
+
+    r = await req('POST', '/api/custom-orders/' + coid + '/review', {
+      rating: 4,
+      content: '改一下点评：整体满意',
+      images: []
+    }, utoken);
+    check('review can be updated, still one row', r.status === 200 && r.data.data.rating === 4, r.data);
+    r = await req('GET', '/api/works/' + cwid + '/reviews');
+    check(
+      'review updated in place',
+      (r.data.data || []).length === 1 && r.data.data[0].rating === 4,
+      r.data
+    );
+
     r = await req('DELETE', '/api/admin/custom-orders/' + coid, undefined, token);
     check('admin custom order delete 200', r.status === 200 && r.data.ok === true, r);
     r = await req('GET', '/api/custom-orders/mine', undefined, utoken);

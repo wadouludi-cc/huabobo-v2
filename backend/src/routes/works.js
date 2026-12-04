@@ -5,7 +5,7 @@ const config = require('../config');
 const dbm = require('../db/client');
 const { newId, nowMs } = require('../db/helpers');
 const asyncHandler = require('../utils/asyncHandler');
-const { formatDate } = require('../utils/url');
+const { formatDate, formatDateTime } = require('../utils/url');
 const { persistWorkImage, normalizeWorkImage } = require('../utils/workImage');
 const { uploadWorkCover } = require('../middleware/upload');
 const requireDb = require('../middleware/requireDb');
@@ -187,6 +187,31 @@ async function saveWorkFromRequest(req) {
   return doc;
 }
 
+/** 订单点评：images 是 JSON 数组，输出前转成可访问地址 */
+function mapReviewRow(r) {
+  var images = [];
+  try {
+    var arr = typeof r.images === 'string' ? JSON.parse(r.images || '[]') : r.images;
+    if (Array.isArray(arr)) {
+      images = arr
+        .filter(function (s) {
+          return typeof s === 'string' && s;
+        })
+        .map(normalizeWorkImage);
+    }
+  } catch (e) {}
+  return {
+    id: r.id,
+    rating: Number(r.rating || 0),
+    content: r.content || '',
+    images: images,
+    userId: r.userId || '',
+    userName: r.authorName || '用户',
+    userHandle: r.authorHandle || '',
+    createdAt: formatDateTime(r.createdAt)
+  };
+}
+
 function mapWorkResponse(doc) {
   return {
     id: doc.id,
@@ -266,6 +291,47 @@ router.get(
       ok: true,
       data: { list: items.map(mapWorkRow), total, page, limit, pages: Math.ceil(total / limit) || 1 }
     });
+  })
+);
+
+/** GET /api/works/:id/reviews — 作品点评；未发布到展厅的作品只有作者本人能看到 */
+router.get(
+  '/:id/reviews',
+  requireDb,
+  asyncHandler(async function (req, res) {
+    const { works, orderReviews, users } = dbm.schema;
+    const rows = await dbm.db
+      .select({ id: works.id, userId: works.userId, status: works.status })
+      .from(works)
+      .where(eq(works.id, req.params.id))
+      .limit(1);
+    const w = rows[0];
+    if (!w) return res.status(404).json({ ok: false, message: '作品不存在' });
+
+    const viewerId = getOptionalUserId(req);
+    const isOwner = !!viewerId && String(viewerId) === String(w.userId);
+    /* 没发布到展厅 = 私人订单，点评只有本人能看 */
+    if (w.status !== 'published' && !isOwner) {
+      return res.json({ ok: true, data: [] });
+    }
+
+    const items = await dbm.db
+      .select({
+        id: orderReviews.id,
+        rating: orderReviews.rating,
+        content: orderReviews.content,
+        images: orderReviews.images,
+        createdAt: orderReviews.createdAt,
+        userId: orderReviews.userId,
+        authorName: users.nickname,
+        authorHandle: users.handle
+      })
+      .from(orderReviews)
+      .leftJoin(users, eq(orderReviews.userId, users.id))
+      .where(eq(orderReviews.workId, req.params.id))
+      .orderBy(desc(orderReviews.createdAt));
+
+    res.json({ ok: true, data: items.map(mapReviewRow) });
   })
 );
 

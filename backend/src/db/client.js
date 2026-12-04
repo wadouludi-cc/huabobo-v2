@@ -134,6 +134,9 @@ async function connectDb() {
       await pgPool.query("CREATE TABLE IF NOT EXISTS address_change_requests (id TEXT PRIMARY KEY NOT NULL, user_id TEXT DEFAULT '' NOT NULL, status TEXT DEFAULT 'pending' NOT NULL, old_name TEXT DEFAULT '' NOT NULL, old_phone TEXT DEFAULT '' NOT NULL, old_address TEXT DEFAULT '' NOT NULL, new_name TEXT DEFAULT '' NOT NULL, new_phone TEXT DEFAULT '' NOT NULL, new_address TEXT DEFAULT '' NOT NULL, reviewed_by TEXT DEFAULT '' NOT NULL, reviewed_at BIGINT, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL)");
       await pgPool.query("CREATE INDEX IF NOT EXISTS address_change_requests_user_idx ON address_change_requests (user_id)");
       await pgPool.query("CREATE INDEX IF NOT EXISTS address_change_requests_status_idx ON address_change_requests (status)");
+      await pgPool.query("CREATE TABLE IF NOT EXISTS order_reviews (id TEXT PRIMARY KEY NOT NULL, order_id TEXT DEFAULT '' NOT NULL, work_id TEXT DEFAULT '' NOT NULL, user_id TEXT DEFAULT '' NOT NULL, rating INTEGER DEFAULT 5 NOT NULL, content TEXT DEFAULT '' NOT NULL, images TEXT DEFAULT '[]' NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL)");
+      await pgPool.query("CREATE UNIQUE INDEX IF NOT EXISTS order_reviews_order_idx ON order_reviews (order_id)");
+      await pgPool.query("CREATE INDEX IF NOT EXISTS order_reviews_work_idx ON order_reviews (work_id)");
     } catch (e) {
       console.warn('[db] 兼容列检查跳过', e.message);
     }
@@ -193,6 +196,9 @@ async function connectDb() {
       sqliteHandle.exec("CREATE TABLE IF NOT EXISTS address_change_requests (id TEXT PRIMARY KEY NOT NULL, user_id TEXT DEFAULT '' NOT NULL, status TEXT DEFAULT 'pending' NOT NULL, old_name TEXT DEFAULT '' NOT NULL, old_phone TEXT DEFAULT '' NOT NULL, old_address TEXT DEFAULT '' NOT NULL, new_name TEXT DEFAULT '' NOT NULL, new_phone TEXT DEFAULT '' NOT NULL, new_address TEXT DEFAULT '' NOT NULL, reviewed_by TEXT DEFAULT '' NOT NULL, reviewed_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
       sqliteHandle.exec("CREATE INDEX IF NOT EXISTS address_change_requests_user_idx ON address_change_requests (user_id)");
       sqliteHandle.exec("CREATE INDEX IF NOT EXISTS address_change_requests_status_idx ON address_change_requests (status)");
+      sqliteHandle.exec("CREATE TABLE IF NOT EXISTS order_reviews (id TEXT PRIMARY KEY NOT NULL, order_id TEXT DEFAULT '' NOT NULL, work_id TEXT DEFAULT '' NOT NULL, user_id TEXT DEFAULT '' NOT NULL, rating INTEGER DEFAULT 5 NOT NULL, content TEXT DEFAULT '' NOT NULL, images TEXT DEFAULT '[]' NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+      sqliteHandle.exec("CREATE UNIQUE INDEX IF NOT EXISTS order_reviews_order_idx ON order_reviews (order_id)");
+      sqliteHandle.exec("CREATE INDEX IF NOT EXISTS order_reviews_work_idx ON order_reviews (work_id)");
     } catch (e) {
       console.warn('[db] 兼容列检查跳过', e.message);
     }

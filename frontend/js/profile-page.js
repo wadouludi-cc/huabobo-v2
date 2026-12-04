@@ -205,6 +205,7 @@
       if (typeof Api.getMyAddress === 'function') bindAddressEdit(root);
       bindNewWorkDialog();
       bindPhotoUpload();
+      bindReviewDialog();
       startOrderPolling();
     }
     document.title = user.name + ' — 指间塑';
@@ -218,6 +219,8 @@
 
   var customOrderTimer = null;
   var customOrderVisibilityBound = false;
+  /** 订单 id → 订单对象，点评弹窗要用它回填已有星级/文字/照片 */
+  var customOrdersById = {};
 
   /** 后端返回的是 ISO（UTC）时间串，卡片上转成本地时间显示 */
   function formatOrderTime(value) {
@@ -320,6 +323,32 @@
     });
   }
 
+  /** 星级展示：★★★★★ */
+  function starsHtml(rating) {
+    var n = Math.max(0, Math.min(5, Number(rating || 0)));
+    var html = '<span class="rating-stars" aria-label="' + n + ' 星">';
+    for (var i = 1; i <= 5; i++) {
+      html += '<span class="rating-star' + (i <= n ? ' is-on' : '') + '">★</span>';
+    }
+    return html + '</span>';
+  }
+
+  /** 已完成订单的「点评 / 修改点评」按钮 + 已点评星级 */
+  function orderReviewActionHtml(o) {
+    if (o.status !== 'completed') return '';
+    var reviewed = !!o.review;
+    return (
+      '<button type="button" class="btn ' +
+      (reviewed ? 'btn-outline' : 'btn-primary') +
+      ' btn-sm custom-order-review-btn" data-review-order="' +
+      ZJS.escapeAttr(o.id) +
+      '">' +
+      (reviewed ? '修改点评' : '点评') +
+      '</button>' +
+      (reviewed ? '<span class="custom-order-review-state">' + starsHtml(o.review.rating) + '</span>' : '')
+    );
+  }
+
   function renderCustomOrders(list) {
     var wrap = document.getElementById('my-custom-orders');
     if (!wrap) return;
@@ -328,10 +357,12 @@
         '<p class="section-desc">暂无定制订单。进入作品详情页选择合作手艺人，把作品推送给他们即可开始定制。</p>';
       return;
     }
+    customOrdersById = {};
     wrap.innerHTML = list
       .map(function (o) {
         var w = o.work || {};
         var thumb = workThumbSrc(w);
+        customOrdersById[o.id] = o;
         return (
           '<article class="custom-order-card">' +
           (thumb
@@ -361,16 +392,336 @@
             : '') +
           '</div>' +
           orderPriceHtml(o) +
+          '<div class="custom-order-side">' +
           '<span class="custom-order-status is-' +
           ZJS.escapeAttr(o.status || 'pending') +
           '">' +
           ZJS.escapeHtml(o.statusLabel || o.status || '') +
           '</span>' +
+          orderReviewActionHtml(o) +
+          '</div>' +
           '</article>'
         );
       })
       .join('');
     bindOrderPriceActions(wrap);
+    bindOrderReviewActions(wrap);
+  }
+
+  /* —— 订单点评：五星 + 文字 + 拍照 / 相册照片 —— */
+  var REVIEW_MAX_PHOTOS = 6;
+  var REVIEW_RATING_TEXT = { 1: '很不满意', 2: '不太满意', 3: '一般', 4: '满意', 5: '非常满意' };
+  var reviewState = { orderId: '', rating: 5, images: [], stream: null, open: false };
+  var reviewDialogBound = false;
+
+  function bindOrderReviewActions(wrap) {
+    wrap.querySelectorAll('[data-review-order]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var order = customOrdersById[btn.getAttribute('data-review-order')];
+        if (order) openReviewDialog(order);
+      });
+    });
+  }
+
+  function reviewEls() {
+    return {
+      dialog: document.getElementById('profile-review-dialog'),
+      stars: document.querySelectorAll('#review-stars .review-star'),
+      ratingText: document.getElementById('review-rating-text'),
+      content: document.getElementById('review-content-input'),
+      count: document.getElementById('review-content-count'),
+      photoList: document.getElementById('review-photo-list'),
+      pickBtn: document.getElementById('review-pick-btn'),
+      cameraBtn: document.getElementById('review-camera-btn'),
+      fileInput: document.getElementById('review-file-input'),
+      cameraPanel: document.getElementById('review-camera-panel'),
+      video: document.getElementById('review-camera-video'),
+      cameraMsg: document.getElementById('review-camera-msg'),
+      shootBtn: document.getElementById('review-shoot-btn'),
+      cameraClose: document.getElementById('review-camera-close'),
+      error: document.getElementById('review-error'),
+      cancelBtn: document.getElementById('review-cancel-btn'),
+      submitBtn: document.getElementById('review-submit-btn')
+    };
+  }
+
+  function setReviewError(msg) {
+    var els = reviewEls();
+    if (els.error) els.error.textContent = msg || '';
+  }
+
+  function setReviewRating(n) {
+    var rating = Math.max(1, Math.min(5, Number(n) || 5));
+    reviewState.rating = rating;
+    reviewEls().stars.forEach(function (btn) {
+      var star = Number(btn.getAttribute('data-star'));
+      btn.classList.toggle('is-on', star <= rating);
+      btn.setAttribute('aria-checked', star === rating ? 'true' : 'false');
+    });
+    var text = document.getElementById('review-rating-text');
+    if (text) text.textContent = rating + ' 星 · ' + REVIEW_RATING_TEXT[rating];
+  }
+
+  function renderReviewPhotos() {
+    var els = reviewEls();
+    if (!els.photoList) return;
+    els.photoList.innerHTML = reviewState.images
+      .map(function (src, i) {
+        return (
+          '<div class="review-photo">' +
+          '<img src="' + ZJS.escapeAttr(src) + '" alt="点评照片">' +
+          '<button type="button" class="review-photo__remove" data-review-photo="' + i + '" aria-label="移除这张照片">×</button>' +
+          '</div>'
+        );
+      })
+      .join('');
+    els.photoList.querySelectorAll('[data-review-photo]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        reviewState.images.splice(Number(btn.getAttribute('data-review-photo')), 1);
+        renderReviewPhotos();
+      });
+    });
+    if (els.cameraBtn) els.cameraBtn.disabled = reviewState.images.length >= REVIEW_MAX_PHOTOS;
+    if (els.pickBtn) els.pickBtn.disabled = reviewState.images.length >= REVIEW_MAX_PHOTOS;
+  }
+
+  function addReviewImage(src) {
+    if (!src) return;
+    if (reviewState.images.length >= REVIEW_MAX_PHOTOS) {
+      setReviewError('最多 6 张照片');
+      return;
+    }
+    reviewState.images.push(src);
+    renderReviewPhotos();
+    setReviewError('');
+  }
+
+  function compressReviewImage(dataUrl) {
+    return ZJS.compressDataUrl
+      ? ZJS.compressDataUrl(dataUrl, 1000, 0.82)
+      : Promise.resolve(dataUrl);
+  }
+
+  function handleReviewFile(file) {
+    if (!file) return;
+    if (!file.type || file.type.indexOf('image/') !== 0) {
+      setReviewError('请选择图片文件（JPG / PNG / WebP）');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setReviewError('单张照片不能超过 8MB');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      compressReviewImage(String(reader.result || '')).then(addReviewImage);
+    };
+    reader.onerror = function () {
+      setReviewError('读取照片失败，请换一张试试');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function stopReviewCamera() {
+    var stream = reviewState.stream;
+    reviewState.stream = null;
+    if (stream && stream.getTracks) {
+      stream.getTracks().forEach(function (track) {
+        try {
+          track.stop();
+        } catch (e) {}
+      });
+    }
+    var video = document.getElementById('review-camera-video');
+    if (video) video.srcObject = null;
+    var shoot = document.getElementById('review-shoot-btn');
+    if (shoot) shoot.disabled = true;
+    var panel = document.getElementById('review-camera-panel');
+    if (panel) panel.hidden = true;
+  }
+
+  function startReviewCamera() {
+    var els = reviewEls();
+    if (!els.video || !els.cameraPanel) return;
+    if (!window.ZJS || !ZJS.Camera) {
+      setReviewError('当前浏览器不支持调用摄像头，请改用「从相册选择」');
+      return;
+    }
+    stopReviewCamera();
+    els.cameraPanel.hidden = false;
+    if (els.cameraMsg) els.cameraMsg.textContent = '正在打开摄像头…';
+    ZJS.Camera.requestVideoStream({ preferEnvironment: true })
+      .then(function (stream) {
+        if (!reviewState.open) {
+          stream.getTracks().forEach(function (t) {
+            try {
+              t.stop();
+            } catch (e) {}
+          });
+          return;
+        }
+        reviewState.stream = stream;
+        var video = document.getElementById('review-camera-video');
+        if (!video) return;
+        video.srcObject = stream;
+        var playing = video.play();
+        if (playing && playing.catch) playing.catch(function () {});
+        if (els.cameraMsg) els.cameraMsg.textContent = '对准实物，点「拍摄」';
+        var shoot = document.getElementById('review-shoot-btn');
+        if (shoot) shoot.disabled = false;
+      })
+      .catch(function (err) {
+        var msg = ZJS.Camera.friendlyCameraError ? ZJS.Camera.friendlyCameraError(err) : '无法打开摄像头';
+        if (els.cameraMsg) els.cameraMsg.textContent = msg;
+      });
+  }
+
+  function captureReviewPhoto() {
+    var els = reviewEls();
+    var video = els.video;
+    if (!video || !video.videoWidth) {
+      setReviewError('摄像头还在启动，请稍等一下再拍');
+      return;
+    }
+    if (reviewState.images.length >= REVIEW_MAX_PHOTOS) {
+      setReviewError('最多 6 张照片');
+      return;
+    }
+    var scale = Math.min(1, 1000 / Math.max(video.videoWidth, video.videoHeight));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    try {
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      compressReviewImage(canvas.toDataURL('image/jpeg', 0.9)).then(addReviewImage);
+    } catch (e) {
+      setReviewError('拍摄失败，请重试或改用相册照片');
+    }
+  }
+
+  function openReviewDialog(order) {
+    var els = reviewEls();
+    if (!els.dialog) return;
+    reviewState.open = true;
+    reviewState.orderId = order.id;
+    reviewState.images = [];
+    reviewState.stream = null;
+
+    var review = order.review || null;
+    setReviewRating(review ? Number(review.rating) || 5 : 5);
+    if (els.content) els.content.value = review ? review.content || '' : '';
+    if (els.count) els.count.textContent = String(els.content ? els.content.value.length : 0);
+    (review && review.images ? review.images : []).forEach(function (src) {
+      if (reviewState.images.length < REVIEW_MAX_PHOTOS) reviewState.images.push(src);
+    });
+    renderReviewPhotos();
+    setReviewError('');
+    if (els.cameraPanel) els.cameraPanel.hidden = true;
+    if (els.submitBtn) {
+      els.submitBtn.disabled = false;
+      els.submitBtn.textContent = '确认点评';
+    }
+    els.dialog.classList.add('is-open');
+    els.dialog.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeReviewDialog() {
+    reviewState.open = false;
+    stopReviewCamera();
+    var els = reviewEls();
+    if (!els.dialog) return;
+    els.dialog.classList.remove('is-open');
+    els.dialog.setAttribute('aria-hidden', 'true');
+  }
+
+  function submitReview() {
+    var els = reviewEls();
+    if (!reviewState.orderId) return;
+    if (reviewState.rating < 1) {
+      setReviewError('先选一下星级');
+      return;
+    }
+    var content = els.content ? els.content.value.trim() : '';
+    if (!content && !reviewState.images.length) {
+      setReviewError('写两句点评，或者配一张照片吧');
+      return;
+    }
+    if (typeof Api.saveOrderReview !== 'function') {
+      setReviewError('当前版本不支持点评，请刷新页面重试');
+      return;
+    }
+    setReviewError('');
+    if (els.submitBtn) {
+      els.submitBtn.disabled = true;
+      els.submitBtn.textContent = '提交中…';
+    }
+    Api.saveOrderReview(reviewState.orderId, {
+      rating: reviewState.rating,
+      content: content,
+      images: reviewState.images.slice()
+    }).then(function (res) {
+      if (els.submitBtn) {
+        els.submitBtn.disabled = false;
+        els.submitBtn.textContent = '确认点评';
+      }
+      if (!res || !res.ok) {
+        setReviewError((res && res.message) || '点评失败，请稍后重试');
+        return;
+      }
+      closeReviewDialog();
+      refreshCustomOrders();
+      alert('点评已提交，会显示在这个作品的「互动」里。');
+    });
+  }
+
+  function bindReviewDialog() {
+    if (reviewDialogBound) return;
+    var els = reviewEls();
+    if (!els.dialog) return;
+    reviewDialogBound = true;
+
+    els.stars.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setReviewRating(Number(btn.getAttribute('data-star')));
+        setReviewError('');
+      });
+    });
+
+    if (els.pickBtn) {
+      els.pickBtn.addEventListener('click', function () {
+        if (els.fileInput) els.fileInput.click();
+      });
+    }
+    if (els.fileInput) {
+      els.fileInput.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(els.fileInput.files || []);
+        els.fileInput.value = '';
+        var room = REVIEW_MAX_PHOTOS - reviewState.images.length;
+        if (room <= 0) {
+          setReviewError('最多 6 张照片');
+          return;
+        }
+        files.slice(0, room).forEach(handleReviewFile);
+      });
+    }
+    if (els.cameraBtn) els.cameraBtn.addEventListener('click', startReviewCamera);
+    if (els.cameraClose) els.cameraClose.addEventListener('click', stopReviewCamera);
+    if (els.shootBtn) els.shootBtn.addEventListener('click', captureReviewPhoto);
+
+    if (els.content) {
+      els.content.addEventListener('input', function () {
+        if (els.count) els.count.textContent = String(els.content.value.length);
+        setReviewError('');
+      });
+    }
+    if (els.cancelBtn) els.cancelBtn.addEventListener('click', closeReviewDialog);
+    if (els.submitBtn) els.submitBtn.addEventListener('click', submitReview);
+    els.dialog.addEventListener('click', function (e) {
+      if (e.target === els.dialog) closeReviewDialog();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && reviewState.open) closeReviewDialog();
+    });
   }
 
   /** 打印状态文案与后台「打印申请」一致：待处理 / 处理中 / 已完成 / 已拒绝 */

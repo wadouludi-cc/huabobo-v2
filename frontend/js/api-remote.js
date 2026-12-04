@@ -525,6 +525,44 @@
     });
   };
 
+  /** 作品点评：未发布到展厅的作品，后端只对作者本人返回数据 */
+  Api.getWorkReviews = function (workId) {
+    if (!workId) return delay([]);
+    return http('/api/works/' + encodeURIComponent(workId) + '/reviews')
+      .then(function (res) {
+        return ((res && res.data) || []).map(function (r) {
+          return Object.assign({}, r, {
+            images: (r.images || []).map(function (img) {
+              return resolveImageUrl(img);
+            })
+          });
+        });
+      })
+      .catch(function () {
+        return [];
+      });
+  };
+
+  /** 已完成订单点评：rating 1-5，images 支持 dataURL（后端落盘）与已有 /uploads 路径 */
+  Api.saveOrderReview = function (orderId, payload) {
+    payload = payload || {};
+    if (!orderId) return delay({ ok: false, message: '参数错误' });
+    return http('/api/custom-orders/' + encodeURIComponent(orderId) + '/review', {
+      method: 'POST',
+      json: {
+        rating: payload.rating,
+        content: payload.content || '',
+        images: payload.images || []
+      }
+    })
+      .then(function (res) {
+        return { ok: true, review: (res && res.data) || null };
+      })
+      .catch(function (err) {
+        return { ok: false, message: friendlyFetchError(err) || err.message || '点评失败' };
+      });
+  };
+
   Api.getWork = function (id) {
     return http('/api/works/' + encodeURIComponent(id))
       .then(function (res) {

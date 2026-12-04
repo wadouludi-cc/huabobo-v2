@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户主页 — 指间塑</title>
-  <link rel="stylesheet" href="css/style.css?v=20261204c">
+  <link rel="stylesheet" href="css/style.css?v=20261204e">
 </head>
 <body>
   <header class="site-header">
@@ -123,6 +123,55 @@
     </div>
   </div>
 
+  <div id="profile-review-dialog" class="profile-dialog" aria-hidden="true">
+    <div class="profile-dialog__panel profile-review-dialog__panel" role="dialog" aria-labelledby="profile-review-title">
+      <h3 id="profile-review-title" class="profile-dialog__title">点评这次定制</h3>
+      <p class="profile-dialog__desc">给这次定制打个分，配上实物照片，让更多人看到真实效果。</p>
+
+      <div class="review-stars" id="review-stars" role="radiogroup" aria-label="评分">
+        <button type="button" class="review-star is-on" data-star="1" role="radio" aria-checked="false" aria-label="1 星">★</button>
+        <button type="button" class="review-star is-on" data-star="2" role="radio" aria-checked="false" aria-label="2 星">★</button>
+        <button type="button" class="review-star is-on" data-star="3" role="radio" aria-checked="false" aria-label="3 星">★</button>
+        <button type="button" class="review-star is-on" data-star="4" role="radio" aria-checked="false" aria-label="4 星">★</button>
+        <button type="button" class="review-star is-on" data-star="5" role="radio" aria-checked="true" aria-label="5 星">★</button>
+      </div>
+      <p class="review-rating-text" id="review-rating-text">5 星 · 非常满意</p>
+
+      <label class="profile-dialog__field">
+        <span>点评内容（选填）</span>
+        <textarea id="review-content-input" class="profile-dialog__input review-content-input" rows="4" maxlength="300" placeholder="说说实物和图片像不像、手艺怎么样、配送快不快…"></textarea>
+      </label>
+
+      <div class="review-photos">
+        <div class="review-photo-list" id="review-photo-list"></div>
+        <div class="review-photo-actions">
+          <button type="button" id="review-pick-btn" class="btn btn-outline btn-sm">从相册选择</button>
+          <button type="button" id="review-camera-btn" class="btn btn-outline btn-sm">拍照</button>
+          <span class="review-photo-hint">最多 6 张</span>
+        </div>
+        <input type="file" id="review-file-input" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+      </div>
+
+      <div id="review-camera-panel" class="review-camera" hidden>
+        <video id="review-camera-video" class="review-camera__video" playsinline muted></video>
+        <p id="review-camera-msg" class="review-camera__msg">正在打开摄像头…</p>
+        <div class="review-camera__actions">
+          <button type="button" id="review-shoot-btn" class="btn btn-primary btn-sm" disabled>拍摄</button>
+          <button type="button" id="review-camera-close" class="btn btn-outline btn-sm">收起摄像头</button>
+        </div>
+      </div>
+
+      <div class="profile-brief-meta">
+        <span id="review-error" class="profile-brief-error" role="alert"></span>
+        <span class="profile-brief-count"><b id="review-content-count">0</b>/300</span>
+      </div>
+      <div class="profile-dialog__actions">
+        <button type="button" id="review-cancel-btn" class="btn btn-outline">取消</button>
+        <button type="button" id="review-submit-btn" class="btn btn-primary">确认点评</button>
+      </div>
+    </div>
+  </div>
+
   <div id="profile-brief-dialog" class="profile-dialog" aria-hidden="true">
     <div class="profile-dialog__panel profile-brief-dialog__panel" role="dialog" aria-labelledby="profile-brief-title">
       <h3 id="profile-brief-title" class="profile-dialog__title">新增作品 · 先说说你的想法</h3>
@@ -169,10 +218,10 @@
   <script src="js/utils.js" defer></script>
   <script src="js/api-config.js?v=20260521"></script>
   <script src="js/db-seed.js" defer></script>
-  <script src="js/api.js?v=20261204c" defer></script>
-  <script src="js/api-remote.js?v=20261204c" defer></script>
+  <script src="js/api.js?v=20261204d" defer></script>
+  <script src="js/api-remote.js?v=20261204d" defer></script>
   <script src="js/camera-utils.js?v=20261204" defer></script>
-  <script src="js/profile-page.js?v=20261204c" defer></script>
+  <script src="js/profile-page.js?v=20261204d" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>
