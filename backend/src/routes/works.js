@@ -206,6 +206,9 @@ function mapWorkRow(w, includeStudio) {
     tag: w.tag,
     desc: w.desc,
     publishedAt: formatDate(w.publishedAt),
+    /* 精确到毫秒的发布时间：展厅按它倒序排，避免同一天发布的作品靠字符串日期分不出先后 */
+    publishedAtMs: w.publishedAt || 0,
+    createdAtMs: w.createdAt || 0,
     status: w.status,
     workType: w.workType || 'model'
   };
@@ -248,7 +251,8 @@ router.get(
         .from(works)
         .leftJoin(users, eq(works.userId, users.id))
         .where(where)
-        .orderBy(sql`${works.publishedAt} DESC NULLS LAST`, desc(works.createdAt))
+        /* 按发布到展厅的时间倒序（最新发布在前）；历史数据没有 publishedAt 时退回创建时间 */
+        .orderBy(sql`coalesce(${works.publishedAt}, ${works.createdAt}) DESC`, desc(works.createdAt))
         .limit(limit)
         .offset(skip),
       dbm.db

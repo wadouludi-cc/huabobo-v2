@@ -317,6 +317,8 @@
             tag: w.tag,
             desc: w.desc,
             publishedAt: w.publishedAt,
+            publishedAtMs: w.publishedAtMs || 0,
+            createdAtMs: w.createdAtMs || 0,
             status: w.status,
             workType: w.workType || 'model',
             studio: w.studio || null
@@ -484,10 +486,28 @@
     });
   };
 
+  /** 「发布到展厅」的毫秒时间：新接口直接给 publishedAtMs，老接口退回 publishedAt 日期串 */
+  function publishTimeMs(w) {
+    if (w && w.publishedAtMs) return Number(w.publishedAtMs) || 0;
+    var d = w && w.publishedAt ? String(w.publishedAt) : '';
+    if (!d) return 0;
+    var parsed = new Date(d.replace(/-/g, '/')).getTime();
+    return isNaN(parsed) ? 0 : parsed;
+  }
+
+  /** 展厅按发布到展厅的时间倒序：最新发布的排最前，同一时刻再比创建时间 */
+  function sortByPublishTime(list) {
+    return list.slice().sort(function (a, b) {
+      var diff = publishTimeMs(b) - publishTimeMs(a);
+      if (diff) return diff;
+      return (Number(b && b.createdAtMs) || 0) - (Number(a && a.createdAtMs) || 0);
+    });
+  }
+
   Api.getPublishedWorks = function () {
     return http('/api/works?limit=50').then(function (res) {
       var list = (res.data && res.data.list) || [];
-      return list.map(function (w) {
+      var mapped = list.map(function (w) {
         return Api.normalizeGalleryWork({
           id: w.id,
           userId: w.userId,
@@ -496,9 +516,12 @@
           tag: w.tag,
           desc: w.desc,
           publishedAt: w.publishedAt,
+          publishedAtMs: w.publishedAtMs || 0,
+          createdAtMs: w.createdAtMs || 0,
           status: 'published'
         });
       });
+      return sortByPublishTime(mapped);
     });
   };
 

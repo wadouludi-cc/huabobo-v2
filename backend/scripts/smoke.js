@@ -90,6 +90,24 @@ async function req(method, path, body, token) {
   r = await req('GET', '/api/works?limit=5');
   check('works list 200', r.status === 200 && r.data.data && Array.isArray(r.data.data.list), r.data);
 
+  // 展厅排序：以「发布到展厅」的时间倒序，后发布的排前面；列表要带毫秒时间戳
+  r = await req('POST', '/api/works', { title: 'CI排序先发布', publish: true }, utoken);
+  const firstPubId = r.data.data && r.data.data.id;
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  r = await req('POST', '/api/works', { title: 'CI排序后发布', publish: true }, utoken);
+  const secondPubId = r.data.data && r.data.data.id;
+  r = await req('GET', '/api/works?limit=50');
+  const pubOrder = ((r.data.data && r.data.data.list) || []).map((w) => w.id);
+  check(
+    'gallery sorted by publish time desc',
+    pubOrder.indexOf(secondPubId) >= 0 && pubOrder.indexOf(secondPubId) < pubOrder.indexOf(firstPubId),
+    { firstPubId, secondPubId, order: pubOrder.slice(0, 6) }
+  );
+  const firstPubRow = ((r.data.data && r.data.data.list) || []).find((w) => w.id === firstPubId);
+  check('works list carries publishedAtMs', !!(firstPubRow && firstPubRow.publishedAtMs > 0), firstPubRow);
+  await req('DELETE', '/api/works/' + firstPubId, undefined, utoken);
+  await req('DELETE', '/api/works/' + secondPubId, undefined, utoken);
+
   r = await req('GET', '/api/works/' + wid, undefined, utoken);
   check('get work 200', r.status === 200 && r.data.data && r.data.data.title === 'CI作品', r.data);
   check('forged userId ignored, owner is token user', r.data.data && r.data.data.userId === uid, r.data.data);
