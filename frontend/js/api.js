@@ -533,7 +533,12 @@
         desc: payload.desc || '来自数字化体验工作台的手作面塑。',
         publishedAt: payload.publish ? new Date().toISOString().slice(0, 10) : '',
         status: payload.publish ? 'published' : 'draft',
-        workType: payload.workType === 'ar_snapshot' ? 'ar_snapshot' : 'model',
+        workType:
+          payload.workType === 'ar_snapshot'
+            ? 'ar_snapshot'
+            : payload.workType === 'photo'
+              ? 'photo'
+              : 'model',
         studio: payload.studio || null,
         requirement:
           payload.requirement !== undefined
@@ -567,6 +572,11 @@
 
       reloadDb();
       return delay({ ok: true, workId: work.id, work: hydrateWork(work) });
+    },
+
+    /** 上传真实花饽饽照片：类型固定 photo（不关联面塑工作台） */
+    savePhotoWork: function (payload) {
+      return Api.saveStudioWork(Object.assign({}, payload || {}, { workType: 'photo' }));
     },
 
     /** 删除自己的作品（DIY / 草稿 / 已发布） */

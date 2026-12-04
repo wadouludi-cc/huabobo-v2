@@ -1651,6 +1651,11 @@ async function loadWorkForEdit(workId) {
     location.href = getMyProfileUrl();
     return;
   }
+  /* 上传的照片作品没有 3D 快照，直接回它的详情页，免得在工作台里被当成空作品重存 */
+  if (work.workType === 'photo' || work.tag === '照片作品') {
+    location.href = ZJS.workUrl ? ZJS.workUrl(work.id) : 'work.html?id=' + encodeURIComponent(work.id);
+    return;
+  }
   lastSavedWorkId = work.id;
   if (!work.studio) {
     setStatus('正在编辑：「' + work.title + '」（无模型快照，请重新捏制）');

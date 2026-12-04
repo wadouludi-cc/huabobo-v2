@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户主页 — 指间塑</title>
-  <link rel="stylesheet" href="css/style.css?v=20261129">
+  <link rel="stylesheet" href="css/style.css?v=20261204">
 </head>
 <body>
   <header class="site-header">
@@ -66,6 +66,63 @@
     </div>
   </div>
 
+  <div id="profile-photo-dialog" class="profile-dialog" aria-hidden="true">
+    <div class="profile-dialog__panel profile-photo-dialog__panel" role="dialog" aria-labelledby="profile-photo-title">
+      <h3 id="profile-photo-title" class="profile-dialog__title">上传我的花饽饽图片</h3>
+      <p class="profile-dialog__desc">
+        选一张做好的花饽饽照片，或者现在就拍一张。上传后会放进「我的 DIY 作品集」，你可以再把它分享到展厅，也可以交给手艺人照着做实物。
+      </p>
+
+      <div id="photo-source" class="photo-source">
+        <div class="photo-source__tabs" role="tablist" aria-label="照片来源">
+          <button type="button" class="photo-source__tab is-active" data-photo-source="file" role="tab" aria-selected="true">选择本地照片</button>
+          <button type="button" class="photo-source__tab" data-photo-source="camera" role="tab" aria-selected="false">现场拍照</button>
+        </div>
+
+        <div class="photo-source__panel" data-photo-panel="file">
+          <button type="button" id="photo-pick-btn" class="photo-picker">
+            <span class="photo-picker__plus" aria-hidden="true">+</span>
+            <span class="photo-picker__title">点击选择照片</span>
+            <span class="photo-picker__hint">支持 JPG / PNG / WebP，单张不超过 8MB，也可直接把图片拖到这里</span>
+          </button>
+          <input type="file" id="photo-file-input" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+        </div>
+
+        <div class="photo-source__panel" data-photo-panel="camera" hidden>
+          <div class="photo-camera">
+            <video id="photo-camera-video" class="photo-camera__video" playsinline muted></video>
+            <p id="photo-camera-msg" class="photo-camera__msg">正在打开摄像头…</p>
+          </div>
+          <div class="photo-camera__actions">
+            <button type="button" id="photo-shoot-btn" class="btn btn-primary btn-sm" disabled>拍照</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="photo-preview" class="photo-preview" hidden>
+        <img id="photo-preview-img" alt="待上传的花饽饽照片">
+        <button type="button" id="photo-change-btn" class="photo-preview__change">重新选择 / 重拍</button>
+      </div>
+
+      <label class="profile-dialog__field">
+        <span>作品名称（选填）</span>
+        <input type="text" id="photo-title-input" class="profile-dialog__input" maxlength="40" placeholder="例：寿桃饽饽">
+      </label>
+      <label class="profile-dialog__field">
+        <span>作品描述</span>
+        <textarea id="photo-desc-input" class="profile-dialog__input photo-desc-input" rows="4" maxlength="200" placeholder="说说照片里的花饽饽：什么场合做的、用了哪些颜色和花样、有什么寓意…"></textarea>
+      </label>
+      <div class="profile-brief-meta">
+        <span id="photo-error" class="profile-brief-error" role="alert"></span>
+        <span class="profile-brief-count"><b id="photo-desc-count">0</b>/200</span>
+      </div>
+      <div class="profile-dialog__actions">
+        <button type="button" id="photo-cancel-btn" class="btn btn-outline">取消</button>
+        <button type="button" id="photo-submit-btn" class="btn btn-primary">上传</button>
+      </div>
+    </div>
+  </div>
+
   <div id="profile-brief-dialog" class="profile-dialog" aria-hidden="true">
     <div class="profile-dialog__panel profile-brief-dialog__panel" role="dialog" aria-labelledby="profile-brief-title">
       <h3 id="profile-brief-title" class="profile-dialog__title">新增作品 · 先说说你的想法</h3>
@@ -108,13 +165,14 @@
   </footer>
 
   <script src="js/site-base.js"></script>
-  <script src="js/i18n.js?v=20261129" defer></script>
+  <script src="js/i18n.js?v=20261204" defer></script>
   <script src="js/utils.js" defer></script>
   <script src="js/api-config.js?v=20260521"></script>
   <script src="js/db-seed.js" defer></script>
-  <script src="js/api.js?v=20261121c" defer></script>
-  <script src="js/api-remote.js?v=20261121c" defer></script>
-  <script src="js/profile-page.js?v=20261129b" defer></script>
+  <script src="js/api.js?v=20261204" defer></script>
+  <script src="js/api-remote.js?v=20261204" defer></script>
+  <script src="js/camera-utils.js?v=20261204" defer></script>
+  <script src="js/profile-page.js?v=20261204" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>

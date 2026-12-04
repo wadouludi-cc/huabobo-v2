@@ -2216,6 +2216,249 @@ a.gallery-item:hover,
   color: var(--ink);
 }
 
+/* —— 「我的」页：创作入口一行（体验创作 / 上传真实照片）—— */
+.profile-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.profile-photo-upload-btn {
+  white-space: nowrap;
+}
+
+/* —— 上传我的花饽饽图片弹窗 —— */
+.profile-photo-dialog__panel {
+  width: min(520px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.photo-source__tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  background: var(--bg-alt);
+  border-radius: 10px;
+}
+
+.photo-source__tab {
+  flex: 1 1 0;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.photo-source__tab.is-active {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(20, 24, 36, 0.1);
+}
+
+.photo-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 168px;
+  padding: 18px;
+  border: 1.5px dashed rgba(196, 30, 58, 0.35);
+  border-radius: 12px;
+  background: linear-gradient(160deg, #fdf7f4, #f7efe8);
+  color: var(--ink-soft);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.photo-picker:hover,
+.photo-picker.is-dragover {
+  border-color: var(--primary);
+  background: rgba(196, 30, 58, 0.07);
+}
+
+.photo-picker__plus {
+  font-size: 1.6rem;
+  font-weight: 300;
+  line-height: 1;
+  color: var(--primary);
+}
+
+.photo-picker__title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.photo-picker__hint {
+  max-width: 320px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.photo-camera {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1b1b1b;
+}
+
+.photo-camera__video {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  background: #1b1b1b;
+}
+
+.photo-camera__msg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #f6ece2;
+  background: rgba(0, 0, 0, 0.58);
+}
+
+.photo-camera__actions {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 2px;
+}
+
+.photo-preview {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--bg-alt);
+}
+
+.photo-preview img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 220px;
+  margin: 0 auto;
+}
+
+.photo-preview__change {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(20, 24, 36, 0.62);
+  color: #fff;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.photo-preview__change:hover {
+  background: rgba(20, 24, 36, 0.82);
+}
+
+.photo-desc-input {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+/* 内容较高时把「取消 / 上传」固定在弹窗底部，避免要滚到底才能提交 */
+.profile-photo-dialog__panel .profile-dialog__actions {
+  position: sticky;
+  bottom: -22px;
+  margin: 8px -22px -22px;
+  padding: 14px 22px 18px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+/* 矮屏笔记本：压缩预览与输入框高度，让整张表单不用滚动就能填完 */
+@media (max-height: 780px) {
+  .photo-preview img {
+    max-height: 160px;
+  }
+
+  .photo-picker {
+    min-height: 132px;
+  }
+
+  .photo-camera {
+    min-height: 150px;
+  }
+
+  .photo-desc-input {
+    min-height: 76px;
+  }
+}
+
+/* —— 照片作品详情：大图 + 图片下方作品描述 —— */
+.work-detail-visual--photo {
+  background: #f5efe6;
+}
+
+.work-detail-visual--photo img {
+  max-width: 100%;
+  max-height: 620px;
+}
+
+.work-photo-desc {
+  margin-top: 20px;
+  padding: 22px 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.work-photo-desc h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.work-photo-desc p {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.9;
+  white-space: pre-wrap;
+}
+
+.work-photo-note {
+  margin: 0 0 20px;
+  padding: 10px 14px;
+  border-left: 3px solid rgba(196, 30, 58, 0.5);
+  background: var(--bg-alt);
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+
 .author-work-card img.is-fallback-thumb {
   object-fit: contain;
   padding: 12px;
@@ -3175,6 +3418,10 @@ a.news-item:hover {
   .author-profile-header {
     grid-template-columns: 1fr;
     text-align: center;
+  }
+
+  .profile-cta-row {
+    justify-content: center;
   }
 
   .author-profile-avatar {

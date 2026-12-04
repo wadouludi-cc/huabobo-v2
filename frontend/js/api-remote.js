@@ -355,20 +355,23 @@
     if (studioJson && studioJson.length > 200 * 1024) {
       return delay({ ok: false, message: '3D 快照过大，请减少模型数量后重试' });
     }
+    var isAr = payload.workType === 'ar_snapshot';
+    var isPhoto = payload.workType === 'photo';
+    var workType = isAr ? 'ar_snapshot' : isPhoto ? 'photo' : 'model';
+    /* 照片作品由前端先压缩好（imageReady），这里不再二次压缩，避免画质叠加损失 */
     var imagePromise =
-      payload.image && payload.image.indexOf('data:image') === 0 && ZJS.compressDataUrl
+      payload.image && payload.image.indexOf('data:image') === 0 && ZJS.compressDataUrl && !payload.imageReady
         ? ZJS.compressDataUrl(
             payload.image,
-            payload.workType === 'ar_snapshot' ? 1200 : 720,
-            payload.workType === 'ar_snapshot' ? 0.88 : 0.8
+            isAr ? 1200 : isPhoto ? 1280 : 720,
+            isAr ? 0.88 : isPhoto ? 0.86 : 0.8
           )
         : delay(payload.image || '');
 
     return imagePromise.then(function (image) {
-      var isAr = payload.workType === 'ar_snapshot';
       var blob = image && image.indexOf('data:image') === 0 && ZJS.dataUrlToBlob ? ZJS.dataUrlToBlob(image) : null;
       if (blob) {
-        var filename = isAr ? 'ar-shot.jpg' : 'cover.jpg';
+        var filename = isAr ? 'ar-shot.jpg' : isPhoto ? 'photo.jpg' : 'cover.jpg';
         var file = blob;
         if (typeof File !== 'undefined') {
           try {
@@ -383,13 +386,13 @@
         fd.append('tag', payload.tag || '');
         fd.append('desc', payload.desc || '');
         fd.append('publish', payload.publish ? '1' : '0');
-        fd.append('workType', isAr ? 'ar_snapshot' : 'model');
+        fd.append('workType', workType);
         if (payload.id) fd.append('id', payload.id);
         if (payload.requirement !== undefined && payload.requirement !== null) {
           fd.append('requirement', String(payload.requirement));
         }
         fd.append('cover', file, filename);
-        fd.append('image', image);
+        /* 已经有封面文件，就不再重复塞 base64 图片：手机实拍照片转了 base64 容易超过 multer 的单字段上限 */
         if (studioJson) fd.append('studio', studioJson);
         return fetch(BASE + '/api/works', { method: 'POST', headers: authHeaders(), body: fd })
           .then(function (res) {
@@ -426,7 +429,7 @@
           tag: payload.tag || '',
           desc: payload.desc || '',
           publish: !!payload.publish,
-          workType: payload.workType === 'ar_snapshot' ? 'ar_snapshot' : 'model',
+          workType: workType,
           studio: payload.studio || null,
           requirement: payload.requirement
         }
@@ -446,6 +449,11 @@
       .catch(function (e) {
         return { ok: false, message: e.message };
       });
+  };
+
+  /** 上传真实花饽饽照片：走同一套存作品接口，类型固定 photo（不关联面塑工作台） */
+  Api.savePhotoWork = function (payload) {
+    return Api.saveStudioWork(Object.assign({}, payload || {}, { workType: 'photo' }));
   };
 
   function resolveImageUrl(url) {

@@ -19,6 +19,14 @@ function readBool(value) {
 
 const STUDIO_MAX_CHARS = 200 * 1024;
 
+/** model：工作台捏制的 3D 面塑；ar_snapshot：AR 截图；photo：用户上传的真实花饽饽照片 */
+const WORK_TYPES = ['model', 'ar_snapshot', 'photo'];
+
+function normalizeWorkType(value) {
+  var t = String(value || '').trim();
+  return WORK_TYPES.indexOf(t) >= 0 ? t : 'model';
+}
+
 function normalizeStudioInput(raw) {
   if (raw == null || raw === '') return '';
   var s = typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -94,7 +102,7 @@ async function saveWorkFromRequest(req) {
     title,
     tag: body.tag || '',
     desc: body.desc || '',
-    workType: body.workType === 'ar_snapshot' ? 'ar_snapshot' : 'model',
+    workType: normalizeWorkType(body.workType),
     publishedAt: publish ? nowMs() : null,
     status: publish ? 'published' : 'draft',
     studio: normalizeStudioInput(body.studio)

@@ -13,7 +13,73 @@
   }
 
   function renderClassicDetail(work, author, artisans, eng) {
-    var pickHtml = artisans
+    root.innerHTML =
+      '<nav class="breadcrumb"><a href="index.html">首页</a><span>/</span><a href="gallery.html">数字化展厅</a><span>/</span>' +
+      ZJS.escapeHtml(work.title) +
+      '</nav>' +
+      renderOwnerManageBar(work) +
+      '<div class="work-detail-layout">' +
+      '<div class="work-detail-main">' +
+      '<div class="work-detail-visual"><img src="' +
+      ZJS.escapeAttr(work.image || (ZJS.workPlaceholderImage ? ZJS.workPlaceholderImage() : '')) +
+      '" alt="' +
+      ZJS.escapeHtml(work.title) +
+      '"></div>' +
+      engageSectionHtml(work, eng) +
+      '</div>' +
+      '<aside class="work-detail-side">' +
+      '<h1>' + ZJS.escapeHtml(work.title) + '</h1>' +
+      '<p class="work-detail-meta">创作者：<strong><a href="' + ZJS.profileUrl(work.userId) + '" class="author-link">' +
+      ZJS.escapeHtml(author ? author.name || author.handle : '') + '</a></strong><br>发布时间：' +
+      ZJS.escapeHtml(work.publishedAt || '—') + '</p>' +
+      '<p class="work-detail-desc">' + ZJS.escapeHtml(work.desc) + '</p>' +
+      '<div class="work-custom-box"><h3>选择合作手艺人定制</h3><p>以下手艺人均可承接实物定制，请点击选择。</p>' +
+      '<div class="artisan-pick-list">' + renderArtisanPick(artisans, work) + '</div>' +
+      '<a href="index.html#about" class="btn btn-outline" style="width:100%;justify-content:center;margin-top:12px;">联系指间塑统筹定制</a></div>' +
+      '<a href="gallery.html" class="btn btn-outline" style="width:100%;justify-content:center;">← 返回展厅</a>' +
+      '</aside></div>';
+
+    bindClassicEngage(workId);
+    bindOwnerManage(work);
+  }
+
+  /** 真实花饽饽照片：大图 + 图片下方作品描述，不提供进入面塑 DIY 工作台 */
+  function renderPhotoDetail(work, author, artisans, eng) {
+    root.innerHTML =
+      '<nav class="breadcrumb"><a href="index.html">首页</a><span>/</span><a href="gallery.html">数字化展厅</a><span>/</span>' +
+      ZJS.escapeHtml(work.title) +
+      '</nav>' +
+      renderOwnerManageBar(work) +
+      '<div class="work-detail-layout">' +
+      '<div class="work-detail-main">' +
+      '<div class="work-detail-visual work-detail-visual--photo"><img src="' +
+      ZJS.escapeAttr(work.image || (ZJS.workPlaceholderImage ? ZJS.workPlaceholderImage() : '')) +
+      '" alt="' +
+      ZJS.escapeHtml(work.title) +
+      '"></div>' +
+      '<section class="work-photo-desc"><h2>作品描述</h2><p>' +
+      ZJS.escapeHtml(work.desc || '作者还没有留下描述。') +
+      '</p></section>' +
+      engageSectionHtml(work, eng) +
+      '</div>' +
+      '<aside class="work-detail-side">' +
+      '<h1>' + ZJS.escapeHtml(work.title) + '</h1>' +
+      '<p class="work-detail-meta">创作者：<strong><a href="' + ZJS.profileUrl(work.userId) + '" class="author-link">' +
+      ZJS.escapeHtml(author ? author.name || author.handle : '') + '</a></strong><br>发布时间：' +
+      ZJS.escapeHtml(work.publishedAt || '—') + '</p>' +
+      '<p class="work-photo-note">这是一张真实花饽饽照片，可以照着这张图向手艺人定制实物；照片本身不进面塑 DIY 工作台。</p>' +
+      '<div class="work-custom-box"><h3>选择合作手艺人定制</h3><p>以下手艺人均可承接实物定制，请点击选择。</p>' +
+      '<div class="artisan-pick-list">' + renderArtisanPick(artisans, work) + '</div>' +
+      '<a href="index.html#about" class="btn btn-outline" style="width:100%;justify-content:center;margin-top:12px;">联系指间塑统筹定制</a></div>' +
+      '<a href="gallery.html" class="btn btn-outline" style="width:100%;justify-content:center;">← 返回展厅</a>' +
+      '</aside></div>';
+
+    bindClassicEngage(workId);
+    bindOwnerManage(work);
+  }
+
+  function renderArtisanPick(artisans, work) {
+    return artisans
       .map(function (a) {
         // 手艺人详情页带上 workId，便于在该页把作品作为定制订单推送给手艺人
         var link = a.link || '';
@@ -30,19 +96,10 @@
         );
       })
       .join('');
+  }
 
-    root.innerHTML =
-      '<nav class="breadcrumb"><a href="index.html">首页</a><span>/</span><a href="gallery.html">数字化展厅</a><span>/</span>' +
-      ZJS.escapeHtml(work.title) +
-      '</nav>' +
-      renderOwnerManageBar(work) +
-      '<div class="work-detail-layout">' +
-      '<div class="work-detail-main">' +
-      '<div class="work-detail-visual"><img src="' +
-      ZJS.escapeAttr(work.image || (ZJS.workPlaceholderImage ? ZJS.workPlaceholderImage() : '')) +
-      '" alt="' +
-      ZJS.escapeHtml(work.title) +
-      '"></div>' +
+  function engageSectionHtml(work, eng) {
+    return (
       '<section class="work-engage" id="comments">' +
       '<div class="work-engage-head"><h2>互动</h2>' +
       '<div class="work-engage-actions">' +
@@ -51,22 +108,8 @@
       '<span class="work-comment-stat">' + ZJS.commentIcon() + '<span id="work-comment-count">' + eng.commentCount + '</span> 条留言</span>' +
       '</div></div>' +
       '<div class="work-comments-panel"><h3>留言</h3><div id="work-comment-list">' + ZJS.renderCommentList(eng.comments) + '</div>' +
-      '<div id="work-comment-form-wrap">' + ZJS.renderCommentForm(work.id, '写下你的留言…') + '</div></div></section>' +
-      '</div>' +
-      '<aside class="work-detail-side">' +
-      '<h1>' + ZJS.escapeHtml(work.title) + '</h1>' +
-      '<p class="work-detail-meta">创作者：<strong><a href="' + ZJS.profileUrl(work.userId) + '" class="author-link">' +
-      ZJS.escapeHtml(author ? author.name || author.handle : '') + '</a></strong><br>发布时间：' +
-      ZJS.escapeHtml(work.publishedAt || '—') + '</p>' +
-      '<p class="work-detail-desc">' + ZJS.escapeHtml(work.desc) + '</p>' +
-      '<div class="work-custom-box"><h3>选择合作手艺人定制</h3><p>以下手艺人均可承接实物定制，请点击选择。</p>' +
-      '<div class="artisan-pick-list">' + pickHtml + '</div>' +
-      '<a href="index.html#about" class="btn btn-outline" style="width:100%;justify-content:center;margin-top:12px;">联系指间塑统筹定制</a></div>' +
-      '<a href="gallery.html" class="btn btn-outline" style="width:100%;justify-content:center;">← 返回展厅</a>' +
-      '</aside></div>';
-
-    bindClassicEngage(workId);
-    bindOwnerManage(work);
+      '<div id="work-comment-form-wrap">' + ZJS.renderCommentForm(work.id, '写下你的留言…') + '</div></div></section>'
+    );
   }
 
   function bindClassicEngage(workId) {
@@ -122,14 +165,22 @@
     }
   }
 
+  function isPhotoWork(work) {
+    return work && (work.workType === 'photo' || work.tag === '照片作品');
+  }
+
   function renderOwnerManageBar(work) {
     var uid = Api.getCurrentUserId();
     if (!ZJS.canManageWork(work, uid)) return '';
+    /* 照片作品没有工作台快照，不提供「编辑作品」，只保留删除 */
+    var editBtn = isPhotoWork(work)
+      ? ''
+      : '<a href="' +
+        ZJS.studioEditUrl(work.id) +
+        '" class="btn btn-primary btn-sm">编辑作品</a>';
     return (
       '<div class="work-owner-actions">' +
-      '<a href="' +
-      ZJS.studioEditUrl(work.id) +
-      '" class="btn btn-primary btn-sm">编辑作品</a>' +
+      editBtn +
       '<button type="button" class="btn btn-outline btn-sm btn-danger-outline" id="work-delete-btn" data-work-id="' +
       ZJS.escapeHtml(work.id) +
       '" data-work-title="' +
@@ -171,7 +222,11 @@
       var author = pair[0];
       var artisans = pair[1];
       document.title = work.title + ' — 指间塑';
-      renderClassicDetail(work, author, artisans, eng);
+      if (isPhotoWork(work)) {
+        renderPhotoDetail(work, author, artisans, eng);
+      } else {
+        renderClassicDetail(work, author, artisans, eng);
+      }
     });
   });
 })();

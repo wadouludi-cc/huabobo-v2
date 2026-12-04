@@ -153,6 +153,7 @@
         : '') +
       (ZJS.t ? ZJS.t('profile.works') : ' 件') +
       '</p>' +
+      '<div class="profile-cta-row">' +
       '<a href="digital.html" class="btn btn-primary">' +
       (isSelf
         ? ZJS.t
@@ -162,6 +163,12 @@
           ? ZJS.t('profile.ctaOther')
           : '我也要 DIY 创作') +
       '</a>' +
+      (isSelf && typeof Api.savePhotoWork === 'function'
+        ? '<button type="button" id="profile-photo-upload-btn" class="btn btn-outline profile-photo-upload-btn">' +
+          (ZJS.t ? ZJS.t('profile.photoUpload') : '上传我的花饽饽图片') +
+          '</button>'
+        : '') +
+      '</div>' +
       '</div></div>' +
       (isSelf
         ? '<h2 class="section-title">正在定制的真实花饽饽订单</h2>' +
@@ -197,6 +204,7 @@
       if (typeof Api.updateUserNickname === 'function') bindNameEdit(root, user);
       if (typeof Api.getMyAddress === 'function') bindAddressEdit(root);
       bindNewWorkDialog();
+      bindPhotoUpload();
       startOrderPolling();
     }
     document.title = user.name + ' — 指间塑';
@@ -440,7 +448,7 @@
           image: work.image || '',
           imageKeep: work.image || '',
           tag: isARSnapshotWork(work) ? 'AR截图' : work.tag || 'DIY体验',
-          workType: isARSnapshotWork(work) ? 'ar_snapshot' : 'model',
+          workType: isARSnapshotWork(work) ? 'ar_snapshot' : isPhotoWork(work) ? 'photo' : 'model',
           desc: desc,
           publish: true
         }).then(function (res) {
@@ -657,6 +665,329 @@
     if (els.confirm) {
       els.confirm.disabled = false;
       els.confirm.textContent = '完成，进入工作台';
+    }
+  }
+
+  /** —— 「上传我的花饽饽图片」：本地选图 / 现场拍照 → 写描述 → 存进我的 DIY 作品集 —— */
+  var PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+  var PHOTO_MAX_EDGE = 1280;
+  var PHOTO_QUALITY = 0.86;
+  var photoState = { dataUrl: '', stream: null, source: 'file', open: false };
+  var photoDialogBound = false;
+
+  function photoEls() {
+    return {
+      dialog: document.getElementById('profile-photo-dialog'),
+      source: document.getElementById('photo-source'),
+      sourceTabs: document.querySelectorAll('[data-photo-source]'),
+      panels: document.querySelectorAll('[data-photo-panel]'),
+      pickBtn: document.getElementById('photo-pick-btn'),
+      fileInput: document.getElementById('photo-file-input'),
+      video: document.getElementById('photo-camera-video'),
+      cameraMsg: document.getElementById('photo-camera-msg'),
+      shootBtn: document.getElementById('photo-shoot-btn'),
+      preview: document.getElementById('photo-preview'),
+      previewImg: document.getElementById('photo-preview-img'),
+      changeBtn: document.getElementById('photo-change-btn'),
+      titleInput: document.getElementById('photo-title-input'),
+      descInput: document.getElementById('photo-desc-input'),
+      descCount: document.getElementById('photo-desc-count'),
+      error: document.getElementById('photo-error'),
+      cancelBtn: document.getElementById('photo-cancel-btn'),
+      submitBtn: document.getElementById('photo-submit-btn')
+    };
+  }
+
+  function setPhotoError(msg) {
+    var els = photoEls();
+    if (els.error) els.error.textContent = msg || '';
+  }
+
+  function stopPhotoCamera() {
+    var stream = photoState.stream;
+    photoState.stream = null;
+    if (stream && stream.getTracks) {
+      stream.getTracks().forEach(function (track) {
+        try {
+          track.stop();
+        } catch (e) {}
+      });
+    }
+    var video = document.getElementById('photo-camera-video');
+    if (video) video.srcObject = null;
+    var shoot = document.getElementById('photo-shoot-btn');
+    if (shoot) shoot.disabled = true;
+  }
+
+  function startPhotoCamera() {
+    var els = photoEls();
+    if (!els.video) return;
+    stopPhotoCamera();
+    if (!window.ZJS || !ZJS.Camera) {
+      if (els.cameraMsg) els.cameraMsg.textContent = '当前浏览器不支持调用摄像头，请改用「选择本地照片」。';
+      return;
+    }
+    if (els.cameraMsg) els.cameraMsg.textContent = '正在打开摄像头…';
+    ZJS.Camera.requestVideoStream({ preferEnvironment: true })
+      .then(function (stream) {
+        if (!photoState.open || photoState.source !== 'camera') {
+          stream.getTracks().forEach(function (t) {
+            try {
+              t.stop();
+            } catch (e) {}
+          });
+          return;
+        }
+        photoState.stream = stream;
+        var video = document.getElementById('photo-camera-video');
+        if (!video) return;
+        video.srcObject = stream;
+        var playing = video.play();
+        if (playing && playing.catch) playing.catch(function () {});
+        if (els.cameraMsg) els.cameraMsg.textContent = '把花饽饽放进取景框，点下方「拍照」';
+        var shoot = document.getElementById('photo-shoot-btn');
+        if (shoot) shoot.disabled = false;
+      })
+      .catch(function (err) {
+        var msg = ZJS.Camera.friendlyCameraError ? ZJS.Camera.friendlyCameraError(err) : '无法打开摄像头';
+        if (els.cameraMsg) els.cameraMsg.textContent = msg;
+      });
+  }
+
+  function selectPhotoSource(source) {
+    photoState.source = source === 'camera' ? 'camera' : 'file';
+    var els = photoEls();
+    els.sourceTabs.forEach(function (tab) {
+      var on = tab.getAttribute('data-photo-source') === photoState.source;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    els.panels.forEach(function (panel) {
+      panel.hidden = panel.getAttribute('data-photo-panel') !== photoState.source;
+    });
+    setPhotoError('');
+    if (photoState.source === 'camera') startPhotoCamera();
+    else stopPhotoCamera();
+  }
+
+  function applyPhotoPreview(dataUrl) {
+    var els = photoEls();
+    setPhotoError('');
+    var task =
+      ZJS.compressDataUrl && dataUrl.indexOf('data:image') === 0
+        ? ZJS.compressDataUrl(dataUrl, PHOTO_MAX_EDGE, PHOTO_QUALITY)
+        : Promise.resolve(dataUrl);
+    return task.then(function (small) {
+      photoState.dataUrl = small || dataUrl;
+      if (els.previewImg) els.previewImg.src = photoState.dataUrl;
+      if (els.preview) els.preview.hidden = false;
+      if (els.source) els.source.hidden = true;
+      stopPhotoCamera();
+      if (els.descInput) els.descInput.focus();
+    });
+  }
+
+  function handlePhotoFile(file) {
+    if (!file) return;
+    if (!file.type || file.type.indexOf('image/') !== 0) {
+      setPhotoError('请选择图片文件（JPG / PNG / WebP）');
+      return;
+    }
+    if (file.size > PHOTO_MAX_BYTES) {
+      setPhotoError('图片不能超过 8MB，换一张小一点的试试');
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      applyPhotoPreview(String(reader.result || ''));
+    };
+    reader.onerror = function () {
+      setPhotoError('读取图片失败，请换一张试试');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function capturePhoto() {
+    var els = photoEls();
+    var video = els.video;
+    if (!video || !video.videoWidth) {
+      setPhotoError('摄像头还在启动，请稍等一下再拍');
+      return;
+    }
+    var edge = Math.max(video.videoWidth, video.videoHeight);
+    var scale = Math.min(1, PHOTO_MAX_EDGE / edge);
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    try {
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      applyPhotoPreview(canvas.toDataURL('image/jpeg', 0.9));
+    } catch (e) {
+      setPhotoError('拍照失败，请重试或改用「选择本地照片」');
+    }
+  }
+
+  function resetPhotoSource() {
+    photoState.dataUrl = '';
+    var els = photoEls();
+    if (els.preview) els.preview.hidden = true;
+    if (els.previewImg) els.previewImg.removeAttribute('src');
+    if (els.source) els.source.hidden = false;
+    if (els.fileInput) els.fileInput.value = '';
+    selectPhotoSource('file');
+  }
+
+  function openPhotoDialog() {
+    var els = photoEls();
+    if (!els.dialog) return;
+    photoState.open = true;
+    if (els.titleInput) els.titleInput.value = '';
+    if (els.descInput) els.descInput.value = '';
+    if (els.descCount) els.descCount.textContent = '0';
+    if (els.submitBtn) {
+      els.submitBtn.disabled = false;
+      els.submitBtn.textContent = '上传';
+    }
+    resetPhotoSource();
+    els.dialog.classList.add('is-open');
+    els.dialog.setAttribute('aria-hidden', 'false');
+    if (els.pickBtn) els.pickBtn.focus();
+  }
+
+  function closePhotoDialog() {
+    photoState.open = false;
+    stopPhotoCamera();
+    var els = photoEls();
+    if (!els.dialog) return;
+    els.dialog.classList.remove('is-open');
+    els.dialog.setAttribute('aria-hidden', 'true');
+  }
+
+  function photoTitleFromDesc(desc) {
+    var line = String(desc || '')
+      .split(/[。！？!?；;\n]/)[0]
+      .trim();
+    if (!line) return '我的花饽饽照片';
+    return line.length > 18 ? line.slice(0, 18) + '…' : line;
+  }
+
+  function submitPhoto() {
+    var els = photoEls();
+    if (!photoState.dataUrl) {
+      setPhotoError('先选一张照片，或现场拍一张');
+      return;
+    }
+    var desc = els.descInput ? els.descInput.value.trim() : '';
+    if (!desc) {
+      setPhotoError('写一句作品描述吧，别人点进来才知道这张照片的故事');
+      if (els.descInput) els.descInput.focus();
+      return;
+    }
+    if (typeof Api.savePhotoWork !== 'function') {
+      setPhotoError('当前版本不支持上传，请刷新页面后重试');
+      return;
+    }
+    var title =
+      els.titleInput && els.titleInput.value.trim()
+        ? els.titleInput.value.trim()
+        : photoTitleFromDesc(desc);
+    setPhotoError('');
+    if (els.submitBtn) {
+      els.submitBtn.disabled = true;
+      els.submitBtn.textContent = '上传中…';
+    }
+    Api.savePhotoWork({
+      title: title,
+      desc: desc,
+      tag: '照片作品',
+      image: photoState.dataUrl,
+      imageReady: true,
+      publish: false
+    }).then(function (res) {
+      if (els.submitBtn) {
+        els.submitBtn.disabled = false;
+        els.submitBtn.textContent = '上传';
+      }
+      if (!res || !res.ok) {
+        setPhotoError((res && res.message) || '上传失败，请稍后重试');
+        return;
+      }
+      closePhotoDialog();
+      if (profileUser) refreshMemberProfile(profileUser, true);
+      alert('已加入「我的 DIY 作品集」，点「分享到展厅」就能让更多人看到。');
+    });
+  }
+
+  function bindPhotoUpload() {
+    var openBtn = root.querySelector('#profile-photo-upload-btn');
+    if (!openBtn) return;
+    openBtn.addEventListener('click', openPhotoDialog);
+    if (photoDialogBound) return;
+
+    var els = photoEls();
+    if (!els.dialog) return;
+    photoDialogBound = true;
+
+    els.sourceTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        selectPhotoSource(tab.getAttribute('data-photo-source'));
+      });
+    });
+
+    if (els.pickBtn) {
+      els.pickBtn.addEventListener('click', function () {
+        if (els.fileInput) els.fileInput.click();
+      });
+      ['dragenter', 'dragover'].forEach(function (type) {
+        els.pickBtn.addEventListener(type, function (e) {
+          e.preventDefault();
+          els.pickBtn.classList.add('is-dragover');
+        });
+      });
+      ['dragleave', 'dragend'].forEach(function (type) {
+        els.pickBtn.addEventListener(type, function () {
+          els.pickBtn.classList.remove('is-dragover');
+        });
+      });
+      els.pickBtn.addEventListener('drop', function (e) {
+        e.preventDefault();
+        els.pickBtn.classList.remove('is-dragover');
+        var files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length) handlePhotoFile(files[0]);
+      });
+    }
+
+    if (els.fileInput) {
+      els.fileInput.addEventListener('change', function () {
+        var file = els.fileInput.files && els.fileInput.files[0];
+        els.fileInput.value = '';
+        handlePhotoFile(file);
+      });
+    }
+
+    if (els.shootBtn) els.shootBtn.addEventListener('click', capturePhoto);
+    if (els.changeBtn) els.changeBtn.addEventListener('click', resetPhotoSource);
+    if (els.cancelBtn) els.cancelBtn.addEventListener('click', closePhotoDialog);
+    if (els.submitBtn) els.submitBtn.addEventListener('click', submitPhoto);
+
+    if (els.descInput) {
+      els.descInput.addEventListener('input', function () {
+        if (els.descCount) els.descCount.textContent = String(els.descInput.value.length);
+        setPhotoError('');
+      });
+    }
+
+    els.dialog.addEventListener('click', function (e) {
+      if (e.target === els.dialog) closePhotoDialog();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && photoState.open) closePhotoDialog();
+    });
+    if (els.video) {
+      els.video.addEventListener('loadedmetadata', function () {
+        var shoot = document.getElementById('photo-shoot-btn');
+        if (shoot && photoState.stream) shoot.disabled = false;
+      });
     }
   }
 
@@ -1039,6 +1370,11 @@
     return w && (w.workType === 'ar_snapshot' || w.tag === 'AR截图');
   }
 
+  /** 用户自己上传的真实花饽饽照片：不关联面塑工作台，不能进工作台编辑 */
+  function isPhotoWork(w) {
+    return w && (w.workType === 'photo' || w.tag === '照片作品');
+  }
+
   function workStatusBadge(w, isSelf) {
     if (!isSelf) return '';
     var published = w.status === 'published';
@@ -1054,11 +1390,13 @@
   function workCard(w, isSelf, userId) {
     var thumb = workThumbSrc(w);
     var isAr = isARSnapshotWork(w);
+    var isPhoto = isPhotoWork(w);
     var shareLabel = w.status === 'published' ? '更新展厅' : '分享到展厅';
     var manage = '';
     if (isSelf) {
+      /* 照片作品只在作品集里管理（分享 / 删除），没有工作台可编辑 */
       var actionBtns =
-        (isAr
+        (isAr || isPhoto
           ? ''
           : '<button type="button" class="btn btn-outline btn-sm" data-edit-work="' +
             ZJS.escapeHtml(w.id) +

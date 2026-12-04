@@ -335,6 +335,30 @@ async function req(method, path, body, token) {
   r = await req('DELETE', '/api/works/' + wid2, undefined, utoken);
   check('delete cover work 200', r.status === 200, r);
 
+  // 照片作品：不经工作台，只带封面图与描述，详情页要能识别为 photo
+  r = await reqForm('POST', '/api/works',
+    { title: 'CI照片作品', desc: '刚出锅的花饽饽', publish: '1', workType: 'photo' },
+    { cover: { data: PNG, type: 'image/png', filename: 'photo.png' } }, utoken);
+  check('photo work 201', r.status === 201, r);
+  const pwid = r.data.data && r.data.data.id;
+  r = await req('GET', '/api/works/' + pwid);
+  check(
+    'photo work type persisted',
+    r.status === 200 && r.data.data && r.data.data.workType === 'photo',
+    r.data.data
+  );
+  r = await req('POST', '/api/works', { title: 'CI未知类型', workType: 'evil' }, utoken);
+  check('unknown workType 201', r.status === 201, r);
+  const ewidth = r.data.data && r.data.data.id;
+  r = await req('GET', '/api/works/' + ewidth);
+  check(
+    'unknown workType falls back to model',
+    r.status === 200 && r.data.data && r.data.data.workType === 'model',
+    r.data.data
+  );
+  await req('DELETE', '/api/works/' + pwid, undefined, utoken);
+  await req('DELETE', '/api/works/' + ewidth, undefined, utoken);
+
   const studioSnap = { color: 123, instances: [{ modelId: 'round', color: 1, offset: { x: 0.1, y: 0, z: 0 }, scale: 1, rotation: { x: 0, y: 0, z: 0 } }] };
   r = await req('POST', '/api/works', { title: 'CI-studio', publish: false, studio: studioSnap }, utoken);
   check('work studio save 201', r.status === 201 && !!(r.data.data && r.data.data.id), r);
