@@ -1151,6 +1151,81 @@ body.admin-auth .app {
   gap: 6px;
 }
 
+/* 报价放在订单信息最上面 */
+.order-price-block {
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.order-price-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.order-price-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.order-price-block .order-price-tip {
+  margin: 8px 0 0;
+}
+
+/* 当前状态与更新状态上下相邻 */
+.order-status-block {
+  margin-bottom: 16px;
+}
+
+.order-status-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.order-status-row:last-child {
+  margin-bottom: 0;
+}
+
+.order-info-label {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.order-status-row .order-status-tag,
+.order-status-row .order-price-flag {
+  justify-self: start;
+}
+
+/* 状态按钮收一点内边距，四个能排在一行 */
+.order-status-block .order-status-actions .btn {
+  padding: 7px 12px;
+  font-size: 0.82rem;
+}
+
+.order-detail-left {
+  min-width: 0;
+}
+
+.order-note-block {
+  margin-bottom: 4px;
+}
+
+.order-note-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .order-price-editor {
   display: flex;
   align-items: center;

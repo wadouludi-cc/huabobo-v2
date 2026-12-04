@@ -3648,24 +3648,22 @@
 
     body.innerHTML =
       '<div class="order-detail-grid">' +
+      /* 左列：作品封面 + 单件照片（原来的三维模型缩略图） */
+      '<div class="order-detail-left">' +
       '<div class="order-detail-photo"><h4>作品照片</h4>' +
       (img
         ? '<img src="' + escapeHtml(img) + '" alt="作品照片">'
         : '<p class="editor-section-hint">该作品没有封面图片</p>') +
       '</div>' +
+      '<h4>单个作品照片' +
+      (instances.length ? '<span class="order-model-count">共 ' + instances.length + ' 张</span>' : '') +
+      '</h4>' +
+      '<div class="order-model-grid" id="order-model-grid"></div>' +
+      '</div>' +
+      /* 右列：报价 → 当前状态 + 更新状态 → 基础信息 → 备注 + 用户追加需求 */
       '<div class="order-detail-info"><h4>订单信息</h4>' +
-      '<dl class="order-info-list">' +
-      '<dt>作品</dt><dd>' + escapeHtml(w.title || '作品已删除') + '</dd>' +
-      '<dt>用户</dt><dd>' + escapeHtml((o.user && (o.user.nickname || o.user.handle)) || '—') + '</dd>' +
-      '<dt>收货地址</dt><dd>' + addressHtml + '</dd>' +
-      '<dt>手艺人</dt><dd>' + escapeHtml(o.artisanName || '—') + '</dd>' +
-      '<dt>推送时间</dt><dd>' + escapeHtml(formatOrderTimeText(o.createdAt)) + '</dd>' +
-      '<dt>备注</dt><dd class="order-note-text">' + escapeHtml(o.note || '—') +
-      (userMessageCount
-        ? '<span class="order-msg-badge">用户追加 ' + userMessageCount + ' 条需求</span>'
-        : '') +
-      '</dd>' +
-      '<dt>报价</dt><dd class="order-price-cell">' +
+      '<div class="order-price-block">' +
+      '<div class="order-price-head"><span class="order-price-label">报价</span>' +
       '<div class="order-price-editor">' +
       '<input type="number" id="order-price-input" class="order-price-input" min="0" step="0.01" inputmode="decimal" placeholder="未定价" value="' +
       (priceCents ? priceCents / 100 : '') +
@@ -3676,13 +3674,15 @@
       '<button type="button" class="btn btn-primary btn-sm" id="btn-order-price-save"' +
       (priceEditable ? '' : ' disabled') +
       '>确定</button>' +
-      '</div>' +
+      '</div></div>' +
       '<p class="order-price-tip' +
       (o.priceResponse === 'rejected' ? ' is-rejected' : '') +
       '">' +
       escapeHtml(orderPriceTip(o)) +
-      '</p></dd>' +
-      '<dt>当前状态</dt><dd><span class="order-status-tag is-' + escapeHtml(o.status) + '">' +
+      '</p></div>' +
+      '<div class="order-status-block">' +
+      '<div class="order-status-row"><span class="order-info-label">当前状态</span>' +
+      '<span class="order-status-tag is-' + escapeHtml(o.status) + '">' +
       escapeHtml(o.statusLabel || orderStatusLabel(o.status)) + '</span>' +
       (o.priceResponse === 'rejected'
         ? '<span class="order-price-flag is-rejected">用户觉得价格不合适</span>'
@@ -3690,9 +3690,28 @@
       (o.priceResponse === 'accepted'
         ? '<span class="order-price-flag is-accepted">用户已接受报价</span>'
         : '') +
-      '</dd>' +
+      '</div>' +
+      '<div class="order-status-row"><span class="order-info-label">更新状态</span>' +
+      '<div class="order-status-actions" id="order-status-actions">' + statusBtns + '</div></div>' +
+      (priceLocked
+        ? '<p class="editor-section-hint order-price-lock">用户还没确认报价，状态先锁在「正在接单」；用户点「合适」后即可继续更新。</p>'
+        : '') +
+      '</div>' +
+      '<dl class="order-info-list">' +
+      '<dt>作品</dt><dd>' + escapeHtml(w.title || '作品已删除') + '</dd>' +
+      '<dt>用户</dt><dd>' + escapeHtml((o.user && (o.user.nickname || o.user.handle)) || '—') + '</dd>' +
+      '<dt>收货地址</dt><dd>' + addressHtml + '</dd>' +
+      '<dt>手艺人</dt><dd>' + escapeHtml(o.artisanName || '—') + '</dd>' +
+      '<dt>推送时间</dt><dd>' + escapeHtml(formatOrderTimeText(o.createdAt)) + '</dd>' +
       '</dl>' +
       addressNote +
+      '<div class="order-note-block">' +
+      '<h4>备注</h4>' +
+      '<p class="order-note-text">' + escapeHtml(o.note || '—') +
+      (userMessageCount
+        ? '<span class="order-msg-badge">用户追加 ' + userMessageCount + ' 条需求</span>'
+        : '') +
+      '</p></div>' +
       '<h4>用户追加需求' +
       (messages.length ? '<span class="order-model-count">共 ' + messages.length + ' 条</span>' : '') +
       '</h4>' +
@@ -3703,20 +3722,11 @@
       '<textarea id="order-reply-input" rows="2" maxlength="500" placeholder="回复用户的新需求…"></textarea>' +
       '<button type="button" class="btn btn-primary btn-sm" id="btn-order-reply">回复用户</button>' +
       '</div>' +
-      '<h4>更新状态</h4>' +
-      '<div class="order-status-actions" id="order-status-actions">' + statusBtns + '</div>' +
-      (priceLocked
-        ? '<p class="editor-section-hint order-price-lock">用户还没确认报价，状态先锁在「正在接单」；用户点「合适」后即可继续更新。</p>'
-        : '') +
       '<div class="order-danger-actions">' +
       '<button type="button" class="btn btn-danger" id="btn-order-delete">删除该订单</button>' +
       '<span class="editor-section-hint">删除后用户「我的」页面不再显示这个订单</span>' +
       '</div>' +
-      '</div></div>' +
-      '<h4>三维模型' +
-      (instances.length ? '<span class="order-model-count">共 ' + instances.length + ' 个</span>' : '') +
-      '</h4>' +
-      '<div class="order-model-grid" id="order-model-grid"></div>';
+      '</div></div>';
 
     body.querySelectorAll('[data-order-status]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -3758,11 +3768,11 @@
     var grid = document.getElementById('order-model-grid');
     if (!grid) return;
     if (!instances.length) {
-      grid.innerHTML = '<p class="editor-section-hint">该作品没有保存三维模型数据（可能是旧作品或 AR 截图）</p>';
+      grid.innerHTML = '<p class="editor-section-hint">该作品没有更多单件照片</p>';
       return;
     }
 
-    /* 全部实例都要展示：有服务端缩略图的直接贴图；
+    /* 单件照片（原三维模型缩略图）全部展示：有服务端缩略图的直接贴图；
        没有缩略图的（批量导入的老模型）按模型串行生成一张静态预览图，
        既不限制条数，也不会同时占用多个 WebGL 上下文 */
     var thumbToken = ++orderThumbGenToken;
