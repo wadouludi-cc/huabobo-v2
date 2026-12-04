@@ -3599,6 +3599,17 @@
     var w = o.work || {};
     var img = w.image ? adminUploadUrl(w.image) : '';
     var instances = (w.studio && w.studio.instances) || [];
+    /* 同一个模型只展示一张照片，重复的用「×N」标在名字右下角 */
+    var modelGroups = [];
+    var modelGroupIndex = {};
+    for (var gi = 0; gi < instances.length; gi++) {
+      var gid = instances[gi].modelId || '';
+      if (modelGroupIndex[gid] === undefined) {
+        modelGroupIndex[gid] = modelGroups.length;
+        modelGroups.push({ modelId: gid, count: 0 });
+      }
+      modelGroups[modelGroupIndex[gid]].count += 1;
+    }
 
     var priceCents = Number(o.priceCents || 0);
     var priceLocked = !!o.priceBlocksStatus;
@@ -3655,8 +3666,8 @@
         ? '<img src="' + escapeHtml(img) + '" alt="作品照片">'
         : '<p class="editor-section-hint">该作品没有封面图片</p>') +
       '</div>' +
-      '<h4>单个作品照片' +
-      (instances.length ? '<span class="order-model-count">共 ' + instances.length + ' 张</span>' : '') +
+      '<h4>单个模型照片' +
+      (modelGroups.length ? '<span class="order-model-count">共 ' + modelGroups.length + ' 张</span>' : '') +
       '</h4>' +
       '<div class="order-model-grid" id="order-model-grid"></div>' +
       '</div>' +
@@ -3686,9 +3697,6 @@
       escapeHtml(o.statusLabel || orderStatusLabel(o.status)) + '</span>' +
       (o.priceResponse === 'rejected'
         ? '<span class="order-price-flag is-rejected">用户觉得价格不合适</span>'
-        : '') +
-      (o.priceResponse === 'accepted'
-        ? '<span class="order-price-flag is-accepted">用户已接受报价</span>'
         : '') +
       '</div>' +
       '<div class="order-status-row"><span class="order-info-label">更新状态</span>' +
@@ -3767,19 +3775,19 @@
 
     var grid = document.getElementById('order-model-grid');
     if (!grid) return;
-    if (!instances.length) {
+    if (!modelGroups.length) {
       grid.innerHTML = '<p class="editor-section-hint">该作品没有更多单件照片</p>';
       return;
     }
 
-    /* 单件照片（原三维模型缩略图）全部展示：有服务端缩略图的直接贴图；
-       没有缩略图的（批量导入的老模型）按模型串行生成一张静态预览图，
+    /* 单件照片（原三维模型缩略图）按模型去重展示：同一个模型只出一张图；
+       有服务端缩略图的直接贴图，没有缩略图的按模型串行生成一张静态预览图，
        既不限制条数，也不会同时占用多个 WebGL 上下文 */
     var thumbToken = ++orderThumbGenToken;
     var pending = [];
     var html = '';
-    for (var i = 0; i < instances.length; i++) {
-      var ins = instances[i];
+    for (var i = 0; i < modelGroups.length; i++) {
+      var ins = modelGroups[i];
       var m = modelMap[ins.modelId];
       var name = (m && m.name) || ins.modelId || '模型 ' + (i + 1);
       var thumb = m && m.thumbnail ? adminUploadUrl(m.thumbnail) : '';
@@ -3816,7 +3824,12 @@
         '<p class="order-model-name" title="' +
         escapeHtml(name) +
         '">' +
+        '<span class="order-model-name-text">' +
         escapeHtml(name) +
+        '</span>' +
+        (ins.count > 1
+          ? '<span class="order-model-repeat" aria-label="共 ' + ins.count + ' 个">×' + ins.count + '</span>'
+          : '') +
         '</p></div>';
     }
     grid.innerHTML = html;

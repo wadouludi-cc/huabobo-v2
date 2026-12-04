@@ -1450,13 +1450,30 @@ body.admin-auth .app {
 }
 
 .order-model-name {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
   margin: 6px 0 0;
   font-size: 0.78rem;
   line-height: 1.4;
   color: var(--ink-soft);
+}
+
+.order-model-name-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 同一个模型出现多次时，名字右下角标 ×N */
+.order-model-repeat {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  line-height: 1.1;
+  color: var(--ink-soft);
+  opacity: 0.85;
 }
 
 @media (max-width: 720px) {
