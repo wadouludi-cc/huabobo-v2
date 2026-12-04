@@ -507,6 +507,61 @@ async function req(method, path, body, token) {
       }),
       r.data
     );
+
+    // 报价流程：管理员定价 → 用户端可见 → 未确认前状态锁定 → 不合适 → 重新报价 → 合适 → 状态放开
+    r = await req('PATCH', '/api/admin/custom-orders/' + coid + '/price', { price: 288.5 }, token);
+    check('admin quote price 200', r.status === 200 && r.data.data.priceCents === 28850, r.data);
+
+    r = await req('GET', '/api/custom-orders/mine', undefined, utoken);
+    const quotedOrder = ((r.data.data && r.data.data.list) || []).find(function (o) {
+      return o.id === coid;
+    });
+    check(
+      'my order shows quoted price',
+      !!quotedOrder && quotedOrder.priceCents === 28850 && quotedOrder.priceText === '288.50',
+      quotedOrder
+    );
+
+    r = await req('PATCH', '/api/admin/custom-orders/' + coid, { status: 'accepted' }, token);
+    check(
+      'status locked before user confirms price',
+      r.status === 409 && r.data.code === 'PRICE_NOT_CONFIRMED',
+      r.data
+    );
+
+    r = await req('POST', '/api/custom-orders/' + coid + '/price-response', { response: 'reject' }, utoken);
+    check('user rejects price 200', r.status === 200 && r.data.data.priceResponse === 'rejected', r.data);
+
+    r = await req('GET', '/api/admin/custom-orders/' + coid, undefined, token);
+    check(
+      'admin sees rejection while status stays pending',
+      r.status === 200 &&
+        r.data.data.priceResponse === 'rejected' &&
+        r.data.data.status === 'pending' &&
+        r.data.data.priceBlocksStatus === true,
+      r.data.data
+    );
+
+    r = await req('PATCH', '/api/admin/custom-orders/' + coid + '/price', { price: 260 }, token);
+    check('re-quote clears previous feedback', r.status === 200 && r.data.data.priceCents === 26000, r.data);
+
+    r = await req('POST', '/api/custom-orders/' + coid + '/price-response', { response: 'accept' }, utoken);
+    check(
+      'user accepts price moves order to accepted',
+      r.status === 200 && r.data.data.status === 'accepted' && r.data.data.priceResponse === 'accepted',
+      r.data
+    );
+
+    r = await req('PATCH', '/api/admin/custom-orders/' + coid + '/price', { price: 300 }, token);
+    check('price locked after user accepts', r.status === 409, r.data);
+
+    r = await req('PATCH', '/api/admin/custom-orders/' + coid, { status: 'delivering' }, token);
+    check(
+      'admin can advance status after user accepts',
+      r.status === 200 && r.data.data.status === 'delivering',
+      r.data
+    );
+
     r = await req('DELETE', '/api/admin/custom-orders/' + coid, undefined, token);
     check('admin custom order delete 200', r.status === 200 && r.data.ok === true, r);
     r = await req('GET', '/api/custom-orders/mine', undefined, utoken);

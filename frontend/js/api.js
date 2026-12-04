@@ -708,6 +708,24 @@
       return delay(loadCustomOrders());
     },
 
+    /** 本地模式：对定制订单报价表态（accept 合适 / reject 不合适） */
+    respondCustomOrderPrice: function (orderId, response) {
+      var list = loadCustomOrders();
+      var order = null;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === orderId) {
+          order = list[i];
+          break;
+        }
+      }
+      if (!order) return delay({ ok: false, message: '订单不存在' });
+      if (!Number(order.priceCents || 0)) return delay({ ok: false, message: '该订单还没有报价' });
+      order.priceResponse = response === 'accept' ? 'accepted' : 'rejected';
+      if (response === 'accept') order.status = 'accepted';
+      saveCustomOrders(list);
+      return delay({ ok: true, order: order });
+    },
+
     /** 本地模式没有后端，3D 打印申请无法落库，统一返回空列表 */
     getMyPrintOrders: function () {
       return delay([]);

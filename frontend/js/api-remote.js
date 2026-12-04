@@ -563,6 +563,21 @@
       });
   };
 
+  /** 用户对定制订单报价表态：response = 'accept'（合适）| 'reject'（不合适） */
+  Api.respondCustomOrderPrice = function (orderId, response) {
+    if (!orderId || !response) return delay({ ok: false, message: '参数错误' });
+    return http('/api/custom-orders/' + encodeURIComponent(orderId) + '/price-response', {
+      method: 'POST',
+      json: { response: response }
+    })
+      .then(function (res) {
+        return { ok: true, order: (res && res.data) || null };
+      })
+      .catch(function (err) {
+        return { ok: false, message: friendlyFetchError(err) || err.message || '提交失败' };
+      });
+  };
+
   /** 当前用户的 3D 打印申请列表（状态与后台「打印申请」保持一致） */
   Api.getMyPrintOrders = function () {
     return http('/api/print-orders/mine')

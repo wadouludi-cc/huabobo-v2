@@ -1144,6 +1144,83 @@ body.admin-auth .app {
   line-height: 1.55;
 }
 
+/* —— 订单报价：备注下方的价格填写 + 用户反馈状态 —— */
+.order-price-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-price-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.order-price-input {
+  width: 130px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.order-price-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(196, 30, 58, 0.1);
+}
+
+.order-price-input:disabled {
+  background: var(--bg);
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+
+.order-price-unit {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.order-price-tip {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.order-price-tip.is-rejected {
+  color: #a63a3a;
+}
+
+.order-price-flag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  vertical-align: middle;
+}
+
+.order-price-flag.is-rejected {
+  background: #fbe7e7;
+  color: #a63a3a;
+}
+
+.order-price-flag.is-accepted {
+  background: #e3f5ea;
+  color: #1f7a4d;
+}
+
+.order-price-lock {
+  margin: 8px 0 0;
+  color: #8a6414;
+}
+
 .order-status-actions {
   display: flex;
   flex-wrap: wrap;

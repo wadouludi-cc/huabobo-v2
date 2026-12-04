@@ -240,6 +240,86 @@
     );
   }
 
+  /** 分 → 「288」「288.50」 */
+  function formatPriceYuan(cents) {
+    var n = Number(cents || 0);
+    if (!n) return '';
+    var yuan = n / 100;
+    return Math.round(yuan * 100) % 100 === 0 ? String(Math.round(yuan)) : yuan.toFixed(2);
+  }
+
+  /** 定制订单的报价区：未定价 → 等待手艺人定价；已定价 → 金额 + 合适 / 不合适 */
+  function orderPriceHtml(o) {
+    var cents = Number(o.priceCents || 0);
+    var response = o.priceResponse || '';
+    var status = o.status || 'pending';
+    var accepted = response === 'accepted';
+    var inProgress = ['accepted', 'delivering', 'completed'].indexOf(status) >= 0;
+
+    if (!cents) {
+      /* 已经进入制作的老订单没走过报价流程，就不显示「等待定价」，免得误导 */
+      if (inProgress) return '';
+      return (
+        '<div class="custom-order-price is-waiting">' +
+        '<span class="custom-order-price__hint">等待该手艺人定价</span>' +
+        '</div>'
+      );
+    }
+
+    var html = '<div class="custom-order-price">';
+    html +=
+      '<div class="custom-order-price__amount">' +
+      ZJS.escapeHtml('¥' + (o.priceText || formatPriceYuan(cents))) +
+      '</div>';
+    if (accepted) {
+      html += '<span class="custom-order-price__state is-accepted">已接受报价</span>';
+    } else if (!inProgress) {
+      html +=
+        '<div class="custom-order-price__actions">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-order-price="accept" data-order-id="' +
+        ZJS.escapeAttr(o.id) +
+        '">合适</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-order-price="reject" data-order-id="' +
+        ZJS.escapeAttr(o.id) +
+        '">不合适</button>' +
+        '</div>';
+      if (response === 'rejected') {
+        html += '<span class="custom-order-price__hint is-rejected">已反馈不合适，等手艺人重新报价</span>';
+      }
+    }
+    html += '</div>';
+    return html;
+  }
+
+  /** 用户点「合适 / 不合适」：合适进入已接单制作，不合适保持正在接单并通知手艺人 */
+  function bindOrderPriceActions(wrap) {
+    if (typeof Api.respondCustomOrderPrice !== 'function') return;
+    wrap.querySelectorAll('[data-order-price]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-order-id');
+        var response = btn.getAttribute('data-order-price');
+        if (!id) return;
+        if (response === 'reject' && !confirm('告诉手艺人这个价格不合适？订单会保持「正在接单」，等对方重新报价。')) {
+          return;
+        }
+        var actionBtns = btn.parentNode ? btn.parentNode.querySelectorAll('button') : [btn];
+        actionBtns.forEach(function (b) {
+          b.disabled = true;
+        });
+        Api.respondCustomOrderPrice(id, response).then(function (res) {
+          if (!res || !res.ok) {
+            actionBtns.forEach(function (b) {
+              b.disabled = false;
+            });
+            alert((res && res.message) || '提交失败，请稍后重试');
+            return;
+          }
+          refreshCustomOrders();
+        });
+      });
+    });
+  }
+
   function renderCustomOrders(list) {
     var wrap = document.getElementById('my-custom-orders');
     if (!wrap) return;
@@ -280,6 +360,7 @@
               '</p>'
             : '') +
           '</div>' +
+          orderPriceHtml(o) +
           '<span class="custom-order-status is-' +
           ZJS.escapeAttr(o.status || 'pending') +
           '">' +
@@ -289,6 +370,7 @@
         );
       })
       .join('');
+    bindOrderPriceActions(wrap);
   }
 
   /** 打印状态文案与后台「打印申请」一致：待处理 / 处理中 / 已完成 / 已拒绝 */

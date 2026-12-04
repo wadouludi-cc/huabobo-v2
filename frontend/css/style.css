@@ -1887,6 +1887,55 @@ a.gallery-item:hover,
   color: var(--ink-soft);
 }
 
+/* —— 定制订单报价区：等待定价 / 金额 + 合适·不合适 —— */
+.custom-order-price {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  min-width: 132px;
+}
+
+.custom-order-price__amount {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--accent);
+}
+
+.custom-order-price__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.custom-order-price__actions .btn-sm {
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.custom-order-price__state {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.custom-order-price__state.is-accepted {
+  color: #1f7a4d;
+}
+
+.custom-order-price__hint {
+  max-width: 150px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.custom-order-price__hint.is-rejected {
+  color: var(--accent);
+}
+
 .custom-order-status.is-pending {
   background: #fdf1d6;
   color: #8a6414;
@@ -1933,9 +1982,21 @@ a.gallery-item:hover,
     flex: 1 1 calc(100% - 78px);
   }
 
-  /* 窄屏把状态徽标挪到正文下方，避免被长地址挤变形 */
-  .custom-order-status {
+  /* 窄屏把报价与状态徽标挪到正文下方，避免被长地址挤变形 */
+  .custom-order-price {
     order: 1;
+    align-items: flex-start;
+    min-width: 0;
+    margin-left: 78px;
+  }
+
+  .custom-order-price__hint {
+    max-width: none;
+    text-align: left;
+  }
+
+  .custom-order-status {
+    order: 2;
     margin-left: 78px;
   }
 }

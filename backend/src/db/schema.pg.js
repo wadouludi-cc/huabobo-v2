@@ -176,6 +176,10 @@ const customOrders = pgTable(
     artisanName: text('artisan_name').notNull().default(''),
     note: text('note').notNull().default(''),
     status: text('status').notNull().default('pending'),
+    /** 手艺人/管理员报价，单位：分；0 表示还没定价 */
+    priceCents: bigint('price_cents', { mode: 'number' }).notNull().default(0),
+    /** 用户对报价的反馈：'' 还没反馈 / accepted 觉得合适 / rejected 觉得不合适 */
+    priceResponse: text('price_response').notNull().default(''),
     /** 下单时快照的收货信息（之后用户改地址不影响已进行中的订单） */
     shipName: text('ship_name').notNull().default(''),
     shipPhone: text('ship_phone').notNull().default(''),

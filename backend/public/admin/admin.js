@@ -3049,6 +3049,33 @@
     return status || '';
   }
 
+  /** 分 → 「288」「288.5」 */
+  function formatOrderPrice(cents) {
+    var n = Number(cents || 0);
+    if (!n) return '';
+    var yuan = n / 100;
+    return Math.round(yuan * 100) % 100 === 0 ? String(Math.round(yuan)) : yuan.toFixed(2);
+  }
+
+  /** 报价旁的一句提示，直接把「用户反馈 → 下一步」讲清楚 */
+  function orderPriceTip(o) {
+    var cents = Number(o.priceCents || 0);
+    var resp = o.priceResponse || '';
+    if (o.status && o.status !== 'pending') {
+      return cents
+        ? '订单已进入「' + orderStatusLabel(o.status) + '」，报价 ¥' + formatOrderPrice(cents) + ' 已锁定。'
+        : '订单已进入「' + orderStatusLabel(o.status) + '」，不再需要报价。';
+    }
+    if (!cents) return '填好价格点「确定」，用户端才会出现金额和「合适 / 不合适」两个按钮。';
+    if (resp === 'accepted') {
+      return '用户已接受报价 ¥' + formatOrderPrice(cents) + '，订单进入已接单制作。';
+    }
+    if (resp === 'rejected') {
+      return '用户觉得 ¥' + formatOrderPrice(cents) + ' 不合适，可改价后重新点「确定」再次报价。';
+    }
+    return '已报价 ¥' + formatOrderPrice(cents) + '，等待用户确认。';
+  }
+
   function disposeOrderPreviews() {
     orderPreviewHandles.forEach(function (h) {
       try {
@@ -3531,13 +3558,19 @@
     var img = w.image ? adminUploadUrl(w.image) : '';
     var instances = (w.studio && w.studio.instances) || [];
 
+    var priceCents = Number(o.priceCents || 0);
+    var priceLocked = !!o.priceBlocksStatus;
+    var priceEditable = o.status === 'pending';
     var statusBtns = ORDER_STATUS.map(function (s) {
+      var locked = priceLocked && s.key !== 'pending' && s.key !== o.status;
       return (
         '<button type="button" class="btn ' +
         (s.key === o.status ? 'btn-primary' : 'btn-ghost') +
         '" data-order-status="' +
         s.key +
-        '">' +
+        '"' +
+        (locked ? ' disabled title="用户还没确认报价，暂时不能改到这个状态"' : '') +
+        '>' +
         s.label +
         '</button>'
       );
@@ -3582,12 +3615,39 @@
       '<dt>手艺人</dt><dd>' + escapeHtml(o.artisanName || '—') + '</dd>' +
       '<dt>推送时间</dt><dd>' + escapeHtml(o.createdAt || '') + '</dd>' +
       '<dt>备注</dt><dd class="order-note-text">' + escapeHtml(o.note || '—') + '</dd>' +
+      '<dt>报价</dt><dd class="order-price-cell">' +
+      '<div class="order-price-editor">' +
+      '<input type="number" id="order-price-input" class="order-price-input" min="0" step="0.01" inputmode="decimal" placeholder="未定价" value="' +
+      (priceCents ? priceCents / 100 : '') +
+      '"' +
+      (priceEditable ? '' : ' disabled') +
+      '>' +
+      '<span class="order-price-unit">元</span>' +
+      '<button type="button" class="btn btn-primary btn-sm" id="btn-order-price-save"' +
+      (priceEditable ? '' : ' disabled') +
+      '>确定</button>' +
+      '</div>' +
+      '<p class="order-price-tip' +
+      (o.priceResponse === 'rejected' ? ' is-rejected' : '') +
+      '">' +
+      escapeHtml(orderPriceTip(o)) +
+      '</p></dd>' +
       '<dt>当前状态</dt><dd><span class="order-status-tag is-' + escapeHtml(o.status) + '">' +
-      escapeHtml(o.statusLabel || orderStatusLabel(o.status)) + '</span></dd>' +
+      escapeHtml(o.statusLabel || orderStatusLabel(o.status)) + '</span>' +
+      (o.priceResponse === 'rejected'
+        ? '<span class="order-price-flag is-rejected">用户觉得价格不合适</span>'
+        : '') +
+      (o.priceResponse === 'accepted'
+        ? '<span class="order-price-flag is-accepted">用户已接受报价</span>'
+        : '') +
+      '</dd>' +
       '</dl>' +
       addressNote +
       '<h4>更新状态</h4>' +
       '<div class="order-status-actions" id="order-status-actions">' + statusBtns + '</div>' +
+      (priceLocked
+        ? '<p class="editor-section-hint order-price-lock">用户还没确认报价，状态先锁在「正在接单」；用户点「合适」后即可继续更新。</p>'
+        : '') +
       '<div class="order-danger-actions">' +
       '<button type="button" class="btn btn-danger" id="btn-order-delete">删除该订单</button>' +
       '<span class="editor-section-hint">删除后用户「我的」页面不再显示这个订单</span>' +
@@ -3605,6 +3665,12 @@
         updateOrderStatus(o.id, key, btn);
       });
     });
+    var priceSaveBtn = document.getElementById('btn-order-price-save');
+    if (priceSaveBtn) {
+      priceSaveBtn.addEventListener('click', function () {
+        saveOrderPrice(o.id, priceSaveBtn);
+      });
+    }
     /* 提前加载音效，第一次点状态按钮不延迟 */
     getOrderStatusSound();
 
@@ -3714,6 +3780,33 @@
       if (!m || !m.glbUrl) return;
       enqueueOrderModelThumb(modelId, adminUploadUrl(m.glbUrl), thumbToken);
     });
+  }
+
+  /** 报价：写进订单后用户端出现金额和「合适 / 不合适」，清空则回到等待定价 */
+  function saveOrderPrice(id, btn) {
+    var input = document.getElementById('order-price-input');
+    var raw = input ? input.value.trim() : '';
+    var yuan = raw === '' ? 0 : Number(raw);
+    if (!isFinite(yuan) || yuan < 0) {
+      alert('请输入正确的价格（元）');
+      if (input) input.focus();
+      return;
+    }
+    if (!yuan && !confirm('清空报价？用户端会重新显示「等待该手艺人定价」。')) return;
+    if (btn) btn.disabled = true;
+    return api('/api/admin/custom-orders/' + encodeURIComponent(id) + '/price', {
+      method: 'PATCH',
+      body: { price: yuan }
+    })
+      .then(function () {
+        if (btn) btn.disabled = false;
+        openOrderDetail(id);
+        loadOrders();
+      })
+      .catch(function (err) {
+        if (btn) btn.disabled = false;
+        alert(err.message || '报价失败');
+      });
   }
 
   function updateOrderStatus(id, status, btn) {

@@ -22,6 +22,42 @@ const STATUS_LABEL = {
   completed: '已完成'
 };
 
+/** 用户对报价的反馈文案：后台「当前状态」和用户端都用这套说法 */
+const PRICE_RESPONSE_LABEL = {
+  '': '',
+  accepted: '用户已接受报价',
+  rejected: '用户觉得价格不合适'
+};
+
+/** 分 → 「288」「288.50」这种展示文本（整数不补小数） */
+function priceText(cents) {
+  const n = Number(cents || 0);
+  if (!n) return '';
+  const yuan = n / 100;
+  return Math.round(yuan * 100) % 100 === 0 ? String(Math.round(yuan)) : yuan.toFixed(2);
+}
+
+function priceFields(o) {
+  const cents = Number((o && o.priceCents) || 0);
+  const response = (o && o.priceResponse) || '';
+  return {
+    priceCents: cents,
+    priceText: priceText(cents),
+    priceResponse: response,
+    priceResponseLabel: PRICE_RESPONSE_LABEL[response] || ''
+  };
+}
+
+/** 报价还没被用户确认时，管理员不能把订单状态往后推（正在接单 → 已接单制作 → …） */
+function priceBlocksStatus(order) {
+  return (
+    !!order &&
+    order.status === 'pending' &&
+    Number(order.priceCents || 0) > 0 &&
+    order.priceResponse !== 'accepted'
+  );
+}
+
 function studioOf(stored) {
   if (!stored) return null;
   try {
@@ -112,6 +148,64 @@ router.post(
   })
 );
 
+/** POST /api/custom-orders/:id/price-response — 用户对报价表态：accept 合适 / reject 不合适 */
+router.post(
+  '/:id/price-response',
+  requireDb,
+  requireUser,
+  asyncHandler(async function (req, res) {
+    const { customOrders } = dbm.schema;
+    const response = String((req.body && req.body.response) || '').trim();
+    if (response !== 'accept' && response !== 'reject') {
+      return res.status(400).json({ ok: false, message: '参数无效' });
+    }
+    const rows = await dbm.db
+      .select()
+      .from(customOrders)
+      .where(eq(customOrders.id, req.params.id))
+      .limit(1);
+    const order = rows[0];
+    if (!order) return res.status(404).json({ ok: false, message: '订单不存在' });
+    if (String(order.userId) !== String(req.userId)) {
+      return res.status(403).json({ ok: false, message: '只能操作自己的订单' });
+    }
+    if (!Number(order.priceCents || 0)) {
+      return res.status(400).json({ ok: false, message: '该订单还没有报价' });
+    }
+    /* 重复点「合适」按成功处理，避免双击报错 */
+    if (order.priceResponse === 'accepted' && order.status !== 'pending') {
+      const status = order.status;
+      return res.json({
+        ok: true,
+        data: Object.assign(
+          { id: order.id, status: status, statusLabel: STATUS_LABEL[status] || status },
+          priceFields(order)
+        )
+      });
+    }
+    if (order.status !== 'pending') {
+      return res.status(409).json({ ok: false, message: '订单已进入制作，不能再改价格反馈' });
+    }
+
+    const patch = {
+      priceResponse: response === 'accept' ? 'accepted' : 'rejected',
+      updatedAt: nowMs()
+    };
+    /* 只有「合适」才推进到已接单制作；「不合适」保持正在接单，等手艺人重新报价 */
+    if (response === 'accept') patch.status = 'accepted';
+    await dbm.db.update(customOrders).set(patch).where(eq(customOrders.id, order.id));
+
+    const status = patch.status || order.status;
+    res.json({
+      ok: true,
+      data: Object.assign(
+        { id: order.id, status: status, statusLabel: STATUS_LABEL[status] || status },
+        priceFields(Object.assign({}, order, patch))
+      )
+    });
+  })
+);
+
 /** GET /api/custom-orders/mine — 当前用户的定制订单（含作品封面，不含 3D 大字段） */
 router.get(
   '/mine',
@@ -137,19 +231,22 @@ router.get(
       ok: true,
       data: {
         list: rows.map(function (o) {
-          return {
-            id: o.id,
-            workId: o.workId,
-            artisanId: o.artisanId,
-            artisanName: o.artisanName,
-            note: o.note,
-            status: o.status,
-            statusLabel: STATUS_LABEL[o.status] || o.status,
-            ship: { name: o.shipName || '', phone: o.shipPhone || '', address: o.shipAddress || '' },
-            createdAt: formatDateTime(o.createdAt),
-            updatedAt: formatDateTime(o.updatedAt),
-            work: compactWork(workMap[o.workId])
-          };
+          return Object.assign(
+            {
+              id: o.id,
+              workId: o.workId,
+              artisanId: o.artisanId,
+              artisanName: o.artisanName,
+              note: o.note,
+              status: o.status,
+              statusLabel: STATUS_LABEL[o.status] || o.status,
+              ship: { name: o.shipName || '', phone: o.shipPhone || '', address: o.shipAddress || '' },
+              createdAt: formatDateTime(o.createdAt),
+              updatedAt: formatDateTime(o.updatedAt),
+              work: compactWork(workMap[o.workId])
+            },
+            priceFields(o)
+          );
         })
       }
     });
@@ -186,21 +283,24 @@ admin.get(
         list: rows.map(function (o) {
           const w = workMap[o.workId];
           const u = userMap[o.userId];
-          return {
-            id: o.id,
-            workId: o.workId,
-            userId: o.userId,
-            artisanId: o.artisanId,
-            artisanName: o.artisanName,
-            note: o.note,
-            status: o.status,
-            statusLabel: STATUS_LABEL[o.status] || o.status,
-            ship: { name: o.shipName || '', phone: o.shipPhone || '', address: o.shipAddress || '' },
-            createdAt: formatDateTime(o.createdAt),
-            updatedAt: formatDateTime(o.updatedAt),
-            work: compactWork(w),
-            user: u ? { id: u.id, nickname: u.nickname, handle: u.handle } : null
-          };
+          return Object.assign(
+            {
+              id: o.id,
+              workId: o.workId,
+              userId: o.userId,
+              artisanId: o.artisanId,
+              artisanName: o.artisanName,
+              note: o.note,
+              status: o.status,
+              statusLabel: STATUS_LABEL[o.status] || o.status,
+              ship: { name: o.shipName || '', phone: o.shipPhone || '', address: o.shipAddress || '' },
+              createdAt: formatDateTime(o.createdAt),
+              updatedAt: formatDateTime(o.updatedAt),
+              work: compactWork(w),
+              user: u ? { id: u.id, nickname: u.nickname, handle: u.handle } : null
+            },
+            priceFields(o)
+          );
         })
       }
     });
@@ -281,6 +381,8 @@ admin.get(
           : null,
         createdAt: formatDateTime(o.createdAt),
         updatedAt: formatDateTime(o.updatedAt),
+        ...priceFields(o),
+        priceBlocksStatus: priceBlocksStatus(o),
         work: work,
         user: user
       }
@@ -297,11 +399,74 @@ admin.patch(
     if (VALID_STATUS.indexOf(status) < 0) {
       return res.status(400).json({ ok: false, message: '状态无效' });
     }
+    const rows = await dbm.db
+      .select()
+      .from(customOrders)
+      .where(eq(customOrders.id, req.params.id))
+      .limit(1);
+    if (!rows.length) return res.status(404).json({ ok: false, message: '订单不存在' });
+    const order = rows[0];
+    /* 报过价但用户还没点「合适」：订单停在正在接单，管理员不能往后推状态 */
+    if (status !== 'pending' && priceBlocksStatus(order)) {
+      return res.status(409).json({
+        ok: false,
+        code: 'PRICE_NOT_CONFIRMED',
+        message: '用户还没确认报价，暂不能把状态改为「' + STATUS_LABEL[status] + '」'
+      });
+    }
     await dbm.db
       .update(customOrders)
       .set({ status: status, updatedAt: nowMs() })
       .where(eq(customOrders.id, req.params.id));
     res.json({ ok: true, data: { status: status, statusLabel: STATUS_LABEL[status] } });
+  })
+);
+
+/** PATCH /api/admin/custom-orders/:id/price — 手艺人/管理员报价（单位：元），传 0 或空表示取消报价 */
+admin.patch(
+  '/:id/price',
+  asyncHandler(async function (req, res) {
+    const { customOrders } = dbm.schema;
+    const raw = req.body ? req.body.price : '';
+    const text = raw === null || raw === undefined ? '' : String(raw).trim();
+    const yuan = text === '' ? 0 : Number(text);
+    if (!isFinite(yuan) || yuan < 0) {
+      return res.status(400).json({ ok: false, message: '价格无效' });
+    }
+    const cents = Math.round(yuan * 100);
+    if (cents > 100000000) {
+      return res.status(400).json({ ok: false, message: '价格超出范围' });
+    }
+    const rows = await dbm.db
+      .select()
+      .from(customOrders)
+      .where(eq(customOrders.id, req.params.id))
+      .limit(1);
+    if (!rows.length) return res.status(404).json({ ok: false, message: '订单不存在' });
+    const order = rows[0];
+    /* 报价只对「正在接单」的订单开放：一旦用户确认进入制作，价格就锁住 */
+    if (order.status !== 'pending') {
+      return res.status(409).json({
+        ok: false,
+        message:
+          '订单已进入「' +
+          (STATUS_LABEL[order.status] || order.status) +
+          '」，报价已锁定；如需调价请先把状态改回「正在接单」'
+      });
+    }
+
+    /* 重新报价要把用户之前的反馈清掉，用户端重新出现「合适 / 不合适」 */
+    await dbm.db
+      .update(customOrders)
+      .set({ priceCents: cents, priceResponse: '', updatedAt: nowMs() })
+      .where(eq(customOrders.id, req.params.id));
+    res.json({
+      ok: true,
+      data: Object.assign(
+        { id: req.params.id },
+        priceFields({ priceCents: cents, priceResponse: '' })
+      )
+    });
   })
 );
 
