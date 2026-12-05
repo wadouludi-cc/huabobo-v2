@@ -20,6 +20,29 @@ ZJS.studioEditUrl = function (workId) {
   return ZJS.resolve ? ZJS.resolve(page) : page;
 };
 
+/** 接单 / 提交需求的提示音：全站共用一个实例，避免重复加载 */
+var __orderPushSound = null;
+
+ZJS.playOrderPushSound = function () {
+  if (!__orderPushSound) {
+    try {
+      __orderPushSound = new Audio('audio/order-push.mp3');
+      __orderPushSound.preload = 'auto';
+      __orderPushSound.volume = 0.85;
+    } catch (e) {
+      __orderPushSound = null;
+    }
+  }
+  if (!__orderPushSound) return null;
+  try {
+    __orderPushSound.currentTime = 0;
+  } catch (e) {}
+  var p = __orderPushSound.play();
+  /* 浏览器拦截自动播放时静默忽略，不影响业务流程 */
+  if (p && typeof p.catch === 'function') p.catch(function () {});
+  return __orderPushSound;
+};
+
 /** 当前用户可编辑 / 删除的作品（本人名下全部作品与草稿） */
 ZJS.canManageWork = function (work, userId) {
   return !!(work && userId && work.userId === userId);

@@ -171,6 +171,8 @@
       }
       btn.disabled = true;
       btn.textContent = '提交中…';
+      /* 提交需求时响一声，提醒用户已经发出去了 */
+      if (ZJS.playOrderPushSound) ZJS.playOrderPushSound();
       Api.addCustomOrderMessage(o.id, text).then(function (res) {
         btn.disabled = false;
         btn.textContent = '提交需求';

@@ -505,6 +505,8 @@
       els.send.disabled = true;
       els.send.textContent = '提交中…';
     }
+    /* 提交需求响一声，提醒已经发给手艺人了 */
+    if (ZJS.playOrderPushSound) ZJS.playOrderPushSound();
     Api.addCustomOrderMessage(askOrderId, text).then(function (res) {
       if (els.send) {
         els.send.disabled = false;
@@ -1150,25 +1152,9 @@
   }
 
   /** 进入工作台的确认音效：沿用接单提示音 audio/order-push.mp3 */
-  var ENTER_SOUND_SRC = 'audio/order-push.mp3';
-  var enterSound = null;
-
-  function getEnterSound() {
-    if (!enterSound) {
-      try {
-        enterSound = new Audio(ENTER_SOUND_SRC);
-        enterSound.preload = 'auto';
-        enterSound.volume = 0.85;
-      } catch (e) {
-        enterSound = null;
-      }
-    }
-    return enterSound;
-  }
-
   function playEnterSound() {
     return new Promise(function (resolve) {
-      var a = getEnterSound();
+      var a = ZJS.playOrderPushSound ? ZJS.playOrderPushSound() : null;
       if (!a) {
         resolve();
         return;
@@ -1184,14 +1170,9 @@
         }
         resolve();
       }
-      try {
-        a.currentTime = 0;
-      } catch (e) {}
       /* 音频有 2 秒多，不用等放完：响到主要部分（约 0.7s）就进工作台 */
       timer = window.setTimeout(finish, 700);
       a.onended = finish;
-      var p = a.play();
-      if (p && typeof p.catch === 'function') p.catch(finish);
     });
   }
 
