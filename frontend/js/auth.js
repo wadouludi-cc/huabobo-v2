@@ -6,6 +6,24 @@
   var registerForm = document.getElementById('register-form');
   var authError = document.getElementById('auth-error');
 
+  /* 「数字化体验 → 开始体验」带过来 return=studio，登录/注册来回切时别把这个参数丢掉，
+     否则注册完会落到「我的」页面，还得再点一次「新增作品」才能进工作台 */
+  function keepReturnParam() {
+    var ret = ZJS.getQuery && ZJS.getQuery('return');
+    if (!ret) return;
+    document
+      .querySelectorAll('a[href^="register.html"], a[href^="login.html"]')
+      .forEach(function (a) {
+        var href = a.getAttribute('href') || '';
+        if (href.indexOf('return=') >= 0) return;
+        a.setAttribute(
+          'href',
+          href + (href.indexOf('?') >= 0 ? '&' : '?') + 'return=' + encodeURIComponent(ret)
+        );
+      });
+  }
+  keepReturnParam();
+
   function showError(msg) {
     if (authError) {
       authError.textContent = msg || '';
