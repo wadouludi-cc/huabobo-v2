@@ -100,6 +100,9 @@
       .join('');
   }
 
+  /** 作品详情里这栏叫「需求」，空状态也一起换说法 */
+  var DEMAND_EMPTY_TEXT = '暂无需求，来说说你的想法吧';
+
   function engageSectionHtml(work, eng) {
     return (
       '<section class="work-engage" id="comments">' +
@@ -107,11 +110,11 @@
       '<div class="work-engage-actions">' +
       '<button type="button" class="work-like-btn' + (eng.likedByMe ? ' is-liked' : '') + '" id="work-like-btn" data-work-id="' + ZJS.escapeHtml(work.id) + '" aria-pressed="' + eng.likedByMe + '">' +
       ZJS.heartIcon(eng.likedByMe) + '<span id="work-like-count">' + eng.likeCount + '</span> 赞</button>' +
-      '<span class="work-comment-stat">' + ZJS.commentIcon() + '<span id="work-comment-count">' + eng.commentCount + '</span> 条留言</span>' +
+      '<span class="work-comment-stat">' + ZJS.commentIcon() + '<span id="work-comment-count">' + eng.commentCount + '</span> 条需求</span>' +
       '</div></div>' +
       '<div class="work-reviews" id="work-reviews" hidden></div>' +
-      '<div class="work-comments-panel"><h3>留言</h3><div id="work-comment-list">' + ZJS.renderCommentList(eng.comments) + '</div>' +
-      '<div id="work-comment-form-wrap">' + ZJS.renderCommentForm(work.id, '写下你的留言…') + '</div></div></section>'
+      '<div class="work-comments-panel"><h3>新增需求</h3><div id="work-comment-list">' + ZJS.renderCommentList(eng.comments, DEMAND_EMPTY_TEXT) + '</div>' +
+      '<div id="work-comment-form-wrap">' + ZJS.renderCommentForm(work.id, '写下你的新需求…', '发送新需求') + '</div></div></section>'
     );
   }
 
@@ -131,7 +134,7 @@
             likeBtn.innerHTML =
               ZJS.heartIcon(res.engagement.likedByMe) +
               '<span id="work-like-count">' + res.engagement.likeCount + '</span> 赞';
-            document.getElementById('work-comment-list').innerHTML = ZJS.renderCommentList(res.engagement.comments);
+            document.getElementById('work-comment-list').innerHTML = ZJS.renderCommentList(res.engagement.comments, DEMAND_EMPTY_TEXT);
             document.getElementById('work-comment-count').textContent = res.engagement.commentCount;
           }
         });
@@ -145,18 +148,20 @@
         if (!form) return;
         e.preventDefault();
         var input = form.querySelector('.comment-input');
-        if (!input || !ZJS.requireLogin('留言')) return;
+        if (!input || !ZJS.requireLogin('发送新需求')) return;
+        /* 点击发送响一声，和提交订单需求保持一致 */
+        if (ZJS.playOrderPushSound) ZJS.playOrderPushSound();
         Api.addWorkComment(workId, input.value).then(function (res) {
           if (res.needLogin) {
-            ZJS.requireLogin('留言');
+            ZJS.requireLogin('发送新需求');
             return;
           }
           if (!res.ok) {
-            alert(res.message || '留言失败');
+            alert(res.message || '发送失败');
             return;
           }
           input.value = '';
-          document.getElementById('work-comment-list').innerHTML = ZJS.renderCommentList(res.engagement.comments);
+          document.getElementById('work-comment-list').innerHTML = ZJS.renderCommentList(res.engagement.comments, DEMAND_EMPTY_TEXT);
           document.getElementById('work-comment-count').textContent = res.engagement.commentCount;
         });
       });

@@ -61,7 +61,7 @@ ZJS.renderCommentList = function (comments, emptyText) {
   return '<ul class="comment-list">' + comments.map(ZJS.renderCommentItem).join('') + '</ul>';
 };
 
-ZJS.renderCommentForm = function (workId, placeholder) {
+ZJS.renderCommentForm = function (workId, placeholder, submitLabel) {
   if (!Api.isLoggedIn()) {
     return (
       '<p class="comment-login-tip">' +
@@ -77,7 +77,7 @@ ZJS.renderCommentForm = function (workId, placeholder) {
     ZJS.escapeHtml(placeholder || (ZJS.t ? ZJS.t('engage.placeholder') : '写下留言…')) +
     '" required></textarea>' +
     '<button type="submit" class="btn btn-primary comment-submit">' +
-    (ZJS.t ? ZJS.t('engage.submit') : '发送留言') +
+    ZJS.escapeHtml(submitLabel || (ZJS.t ? ZJS.t('engage.submit') : '发送留言')) +
     '</button></form>'
   );
 };
