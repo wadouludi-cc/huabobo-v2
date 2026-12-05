@@ -58,6 +58,12 @@
       window.location.href = 'studio.html';
       return;
     }
+    /* 「数字化体验 → 开始体验」的未登录用户：登录后回到该页并直接弹出创作需求框 */
+    if (ret === 'start') {
+      if (isRegister) alert('注册成功！先给作品起个名字吧。');
+      window.location.href = 'digital.html?start=1';
+      return;
+    }
     if (isRegister) alert('注册成功！');
     window.location.href =
       'profile.html?id=' + encodeURIComponent(userId || 'me');

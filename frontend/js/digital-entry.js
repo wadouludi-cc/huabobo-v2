@@ -8,6 +8,11 @@
   btn.addEventListener('click', function (e) {
     e.preventDefault();
     if (typeof Api !== 'undefined' && Api.isLoggedIn && Api.isLoggedIn()) {
+      /* 先填「新增作品」的需求和名称，再进工作台 */
+      if (window.ZJSStartBrief && window.ZJSStartBrief.open) {
+        window.ZJSStartBrief.open();
+        return;
+      }
       window.location.href = 'studio.html';
       return;
     }
@@ -15,7 +20,7 @@
       ? ZJS.t('digital.startConfirm')
       : '体验 3D 面塑 DIY 工作台需要先登录或注册。\n\n点击「确定」前往登录页。';
     if (confirm(msg)) {
-      window.location.href = 'login.html?return=studio';
+      window.location.href = 'login.html?return=start';
     }
   });
 })();
