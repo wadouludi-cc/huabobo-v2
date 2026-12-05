@@ -1333,6 +1333,22 @@ body.admin-auth .app {
   background: #f2f7fb;
 }
 
+/* 作品页提的新增需求：用暖色区分售后留言 */
+.admin-order-msg.is-demand {
+  border-left-color: #c98a16;
+  background: #fdf8ec;
+}
+
+.admin-order-msg.is-demand .admin-order-msg-role {
+  color: #8a6414;
+}
+
+.admin-demand-source {
+  margin: -2px 0 6px;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
 .admin-order-msg-head {
   display: flex;
   align-items: center;

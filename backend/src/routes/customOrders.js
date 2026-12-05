@@ -108,6 +108,21 @@ function mapMessage(row) {
   };
 }
 
+/** 订单对应作品下、这位用户提的「新增需求」（作品详情页的评论） */
+async function loadWorkDemandsForOrder(o) {
+  const { comments } = dbm.schema;
+  if (!o || !o.workId || !o.userId) return [];
+  const rows = await dbm.db
+    .select()
+    .from(comments)
+    .where(and(eq(comments.workId, o.workId), eq(comments.userId, o.userId)))
+    .orderBy(desc(comments.createdAt))
+    .limit(20);
+  return rows.map(function (r) {
+    return { id: r.id, text: r.text, createdAt: formatDateTime(r.createdAt) };
+  });
+}
+
 async function loadOrderMessages(orderId) {
   const { orderMessages } = dbm.schema;
   const rows = await dbm.db
@@ -644,6 +659,7 @@ admin.get(
         priceBlocksStatus: priceBlocksStatus(o),
         review: reviewRows.length ? reviewFields(reviewRows[0]) : null,
         messages: await loadOrderMessages(o.id),
+        demands: await loadWorkDemandsForOrder(o),
         work: work,
         user: user
       }

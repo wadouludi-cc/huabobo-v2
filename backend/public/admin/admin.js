@@ -3057,7 +3057,22 @@
     return Math.round(yuan * 100) % 100 === 0 ? String(Math.round(yuan)) : yuan.toFixed(2);
   }
 
-  /** 用户追加需求 / 管理员回复的一条记录 */
+  /** 作品详情页里用户提的「新增需求」 */
+  function orderDemandHtml(d) {
+    return (
+      '<div class="admin-order-msg is-demand">' +
+      '<div class="admin-order-msg-head">' +
+      '<span class="admin-order-msg-role">作品页新增需求</span>' +
+      '<time>' +
+      escapeHtml(formatOrderTimeText(d.createdAt)) +
+      '</time></div>' +
+      '<p class="admin-order-msg-text">' +
+      escapeHtml(d.text || '') +
+      '</p></div>'
+    );
+  }
+
+  /** 售后留言 / 管理员回复的一条记录 */
   function orderMessageHtml(m) {
     var isUser = m.role !== 'admin';
     return (
@@ -3763,9 +3778,7 @@
     var priceLocked = !!o.priceBlocksStatus;
     var priceEditable = o.status === 'pending';
     var messages = o.messages || [];
-    var userMessageCount = messages.filter(function (m) {
-      return m.role !== 'admin';
-    }).length;
+    var demands = o.demands || [];
     var statusBtns = ORDER_STATUS.map(function (s) {
       var locked = priceLocked && s.key !== 'pending' && s.key !== o.status;
       return (
@@ -3864,18 +3877,26 @@
       '<div class="order-note-block">' +
       '<h4>备注</h4>' +
       '<p class="order-note-text">' + escapeHtml(o.note || '—') +
-      (userMessageCount
-        ? '<span class="order-msg-badge">用户追加 ' + userMessageCount + ' 条需求</span>'
+      (demands.length
+        ? '<span class="order-msg-badge">作品页新增 ' + demands.length + ' 条需求</span>'
         : '') +
       '</p></div>' +
       '<h4>用户追加需求' +
+      (demands.length ? '<span class="order-model-count">共 ' + demands.length + ' 条</span>' : '') +
+      '</h4>' +
+      '<p class="admin-demand-source">来自作品详情页的「新增需求」</p>' +
+      (demands.length
+        ? '<div class="admin-order-thread">' + demands.map(orderDemandHtml).join('') + '</div>'
+        : '<p class="editor-section-hint">用户还没有在作品页提新需求。</p>') +
+      '<h4>售后留言' +
       (messages.length ? '<span class="order-model-count">共 ' + messages.length + ' 条</span>' : '') +
       '</h4>' +
+      '<p class="admin-demand-source">来自「我的」订单卡片的「售后」入口</p>' +
       (messages.length
         ? '<div class="admin-order-thread">' + messages.map(orderMessageHtml).join('') + '</div>'
-        : '<p class="editor-section-hint">用户还没有追加需求。</p>') +
+        : '<p class="editor-section-hint">用户还没有售后留言。</p>') +
       '<div class="admin-order-reply">' +
-      '<textarea id="order-reply-input" rows="2" maxlength="500" placeholder="回复用户的新需求…"></textarea>' +
+      '<textarea id="order-reply-input" rows="2" maxlength="500" placeholder="回复用户（会出现在订单详情的沟通记录里）…"></textarea>' +
       '<button type="button" class="btn btn-primary btn-sm" id="btn-order-reply">回复用户</button>' +
       '</div>' +
       '<div class="order-danger-actions">' +
