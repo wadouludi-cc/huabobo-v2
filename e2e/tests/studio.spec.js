@@ -27,11 +27,21 @@ async function deleteWork(page, workId) {
   });
 }
 
-test('工作台：保存草稿 → 我的 → 编辑，模型能恢复', async ({ page }, testInfo) => {
+test('工作台：新增作品填名称 → 保存不弹标题 → 我的 → 编辑，模型能恢复', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', '桌面端链路');
   await login(page);
 
-  await page.goto('/studio.html');
+  // 我的 → 新增作品：先填作品名称和需求，再进工作台
+  await page.goto('/profile.html?id=me');
+  await expect(page.locator('#profile-new-work-btn')).toBeVisible({ timeout: 20_000 });
+  await page.click('#profile-new-work-btn');
+  await expect(page.locator('#profile-brief-dialog')).toHaveClass(/is-open/);
+  const title = 'E2E草稿' + Date.now().toString().slice(-6);
+  await page.fill('#profile-brief-title-input', title);
+  await page.fill('#profile-brief-input', 'E2E：红金配色的多层寿桃');
+  await page.click('#profile-brief-confirm');
+  await expect(page).toHaveURL(/studio\.html/, { timeout: 30_000 });
+
   await expect(page.locator('#studio-canvas')).toBeVisible();
 
   // 模型库 → E2E 分类 → 添加模型
@@ -46,12 +56,9 @@ test('工作台：保存草稿 → 我的 → 编辑，模型能恢复', async (
   await page.click('#library-dialog-close');
   await expect(page.locator('#studio-library-dialog')).not.toHaveClass(/is-open/);
 
-  // 保存草稿
+  // 保存：标题在新增作品时已填，不应再弹「保存模型草稿」对话框
+  await expect(page.locator('#studio-save-dialog')).toHaveCount(0);
   await page.click('#btn-save-model');
-  await expect(page.locator('#studio-save-dialog')).toHaveClass(/is-open/);
-  const title = 'E2E草稿' + Date.now().toString().slice(-6);
-  await page.fill('#save-draft-title', title);
-  await page.click('#save-draft-confirm');
   await page.waitForURL(/profile\.html/, { timeout: 40_000 });
 
   // 我的 → 编辑（按标题精确点，避免点到预置的旧作品）
