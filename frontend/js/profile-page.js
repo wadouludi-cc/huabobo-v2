@@ -356,7 +356,7 @@
     return (
       '<button type="button" class="btn btn-outline btn-sm custom-order-ask-btn" data-ask-order="' +
       ZJS.escapeAttr(o.id) +
-      '">提需求</button>' +
+      '">售后</button>' +
       (o.messageCount ? '<span class="custom-order-msg-count">已沟通 ' + o.messageCount + ' 条</span>' : '')
     );
   }
@@ -478,7 +478,7 @@
     if (els.error) els.error.textContent = '';
     if (els.send) {
       els.send.disabled = false;
-      els.send.textContent = '提交需求';
+      els.send.textContent = '提交';
     }
     els.dialog.classList.add('is-open');
     els.dialog.setAttribute('aria-hidden', 'false');
@@ -513,7 +513,7 @@
     Api.addCustomOrderMessage(askOrderId, text).then(function (res) {
       if (els.send) {
         els.send.disabled = false;
-        els.send.textContent = '提交需求';
+        els.send.textContent = '提交';
       }
       if (!res || !res.ok) {
         if (els.error) els.error.textContent = (res && res.message) || '提交失败，请稍后重试';
