@@ -330,6 +330,21 @@
       });
   };
 
+  /** 重命名自己的作品：只改标题，状态/封面/3D 快照都不动 */
+  Api.renameWork = function (workId, title) {
+    if (!workId) return delay({ ok: false, message: '参数错误' });
+    return http('/api/works/' + encodeURIComponent(workId), {
+      method: 'PATCH',
+      json: { title: String(title || '') }
+    })
+      .then(function (res) {
+        return { ok: true, title: (res && res.data && res.data.title) || String(title || '') };
+      })
+      .catch(function (e) {
+        return { ok: false, message: (e && e.message) || '重命名失败' };
+      });
+  };
+
   Api.deleteWork = function (workId) {
     var userId = sessionStorage.getItem('zhijiansu_user_id');
     if (!userId) return delay({ ok: false, message: '请先登录' });

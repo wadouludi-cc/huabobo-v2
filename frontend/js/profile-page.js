@@ -31,6 +31,7 @@
   });
 
   bindShareDialog();
+  bindRenameDialog();
 
   function refreshMemberProfile(user, isSelf) {
     return Api.getWorksByUserId(user.id, isSelf).then(function (works) {
@@ -219,6 +220,8 @@
   var customOrderVisibilityBound = false;
   /** 订单 id → 订单对象，点评弹窗要用它回填已有星级/文字/照片 */
   var customOrdersById = {};
+  /** 作品 id → 作品对象：重命名后同步给分享弹窗用 */
+  var worksByIdRef = {};
 
   /** 后端返回的是 ISO（UTC）时间串，卡片上转成本地时间显示 */
   function formatOrderTime(value) {
@@ -1562,11 +1565,140 @@
     });
   }
 
+  /** 作品名后的铅笔图标 */
+  function renameIconHtml(workId) {
+    return (
+      '<span class="work-rename-btn" role="button" tabindex="0" data-rename-work="' +
+      ZJS.escapeAttr(workId) +
+      '" aria-label="重命名作品" title="重命名">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M12 20h9"></path>' +
+      '<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path>' +
+      '</svg></span>'
+    );
+  }
+
+  /* —— 作品重命名 —— */
+  var renameWorkId = '';
+  var renameDialogBound = false;
+
+  function renameEls() {
+    return {
+      dialog: document.getElementById('profile-rename-dialog'),
+      input: document.getElementById('profile-rename-input'),
+      count: document.getElementById('profile-rename-count'),
+      error: document.getElementById('profile-rename-error'),
+      save: document.getElementById('profile-rename-save'),
+      cancel: document.getElementById('profile-rename-cancel')
+    };
+  }
+
+  function openRenameDialog(workId, currentTitle) {
+    var els = renameEls();
+    if (!els.dialog || !workId) return;
+    renameWorkId = workId;
+    if (els.input) els.input.value = currentTitle || '';
+    if (els.count) els.count.textContent = String((currentTitle || '').length);
+    if (els.error) els.error.textContent = '';
+    if (els.save) {
+      els.save.disabled = false;
+      els.save.textContent = '保存';
+    }
+    els.dialog.classList.add('is-open');
+    els.dialog.setAttribute('aria-hidden', 'false');
+    if (els.input) {
+      els.input.focus();
+      els.input.select();
+    }
+  }
+
+  function closeRenameDialog() {
+    var els = renameEls();
+    if (!els.dialog) return;
+    els.dialog.classList.remove('is-open');
+    els.dialog.setAttribute('aria-hidden', 'true');
+  }
+
+  /** 改完名字同步卡片文案、删除按钮里的标题、分享弹窗的默认标题 */
+  function applyWorkTitle(workId, title) {
+    if (worksByIdRef[workId]) worksByIdRef[workId].title = title;
+    document.querySelectorAll('[data-rename-work]').forEach(function (btn) {
+      if (btn.getAttribute('data-rename-work') !== workId) return;
+      var wrap = btn.closest('.author-work-card-wrap');
+      if (!wrap) return;
+      var text = wrap.querySelector('.author-work-card-title-text');
+      if (text) text.textContent = title;
+      var del = wrap.querySelector('[data-delete-work]');
+      if (del) del.setAttribute('data-work-title', title);
+      var img = wrap.querySelector('[data-work-id]');
+      if (img) img.setAttribute('alt', title);
+    });
+  }
+
+  function submitRename() {
+    var els = renameEls();
+    var title = els.input ? els.input.value.trim() : '';
+    if (!title) {
+      if (els.error) els.error.textContent = '作品名称不能为空';
+      if (els.input) els.input.focus();
+      return;
+    }
+    if (typeof Api.renameWork !== 'function') {
+      if (els.error) els.error.textContent = '当前版本不支持重命名，请刷新页面重试';
+      return;
+    }
+    if (els.error) els.error.textContent = '';
+    if (els.save) {
+      els.save.disabled = true;
+      els.save.textContent = '保存中…';
+    }
+    Api.renameWork(renameWorkId, title).then(function (res) {
+      if (els.save) {
+        els.save.disabled = false;
+        els.save.textContent = '保存';
+      }
+      if (!res || !res.ok) {
+        if (els.error) els.error.textContent = (res && res.message) || '重命名失败，请稍后重试';
+        return;
+      }
+      applyWorkTitle(renameWorkId, res.title || title);
+      closeRenameDialog();
+    });
+  }
+
+  function bindRenameDialog() {
+    if (renameDialogBound) return;
+    var els = renameEls();
+    if (!els.dialog) return;
+    renameDialogBound = true;
+    if (els.save) els.save.addEventListener('click', submitRename);
+    if (els.cancel) els.cancel.addEventListener('click', closeRenameDialog);
+    if (els.input) {
+      els.input.addEventListener('input', function () {
+        if (els.count) els.count.textContent = String(els.input.value.length);
+        if (els.error) els.error.textContent = '';
+      });
+      els.input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitRename();
+        }
+      });
+    }
+    els.dialog.addEventListener('click', function (e) {
+      if (e.target === els.dialog) closeRenameDialog();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && els.dialog.classList.contains('is-open')) closeRenameDialog();
+    });
+  }
+
   function bindWorkManageActions(root, user, works) {
     var worksById = {};
     (works || []).forEach(function (w) {
       worksById[w.id] = w;
     });
+    worksByIdRef = worksById;
 
     root.querySelectorAll('[data-share-work]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
@@ -1597,6 +1729,20 @@
           removeWorkCard(btn);
           syncProfileStats(user);
         });
+      });
+    });
+
+    root.querySelectorAll('[data-rename-work]').forEach(function (btn) {
+      function trigger(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var wrap = btn.closest('.author-work-card-wrap');
+        var titleEl = wrap ? wrap.querySelector('.author-work-card-title-text') : null;
+        openRenameDialog(btn.getAttribute('data-rename-work'), titleEl ? titleEl.textContent : '');
+      }
+      btn.addEventListener('click', trigger);
+      btn.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') trigger(e);
       });
     });
 
@@ -1991,8 +2137,11 @@
       '<div class="author-work-card-body"><span class="gallery-item-tag">' +
       ZJS.escapeHtml(isAr ? 'AR截图' : w.tag) +
       '</span>' +
-      '<h3>' +
+      '<h3 class="author-work-card-title">' +
+      '<span class="author-work-card-title-text">' +
       ZJS.escapeHtml(w.title) +
+      '</span>' +
+      (isSelf ? renameIconHtml(w.id) : '') +
       '</h3></div></a>' +
       manage +
       '</div>'

@@ -398,6 +398,33 @@ router.post(
   })
 );
 
+/** PATCH /api/works/:id — 重命名自己的作品：只改标题，不动状态、封面和快照 */
+router.patch(
+  '/:id',
+  requireDb,
+  requireUser,
+  asyncHandler(async function (req, res) {
+    const { works } = dbm.schema;
+    const title = String((req.body && req.body.title) || '').trim().slice(0, 40);
+    if (!title) {
+      return res.status(400).json({ ok: false, message: '作品名称不能为空' });
+    }
+    const rows = await dbm.db
+      .select()
+      .from(works)
+      .where(and(eq(works.id, req.params.id), eq(works.userId, String(req.userId))))
+      .limit(1);
+    if (!rows.length) {
+      return res.status(404).json({ ok: false, message: '作品不存在或无权修改' });
+    }
+    await dbm.db
+      .update(works)
+      .set({ title: title, updatedAt: nowMs() })
+      .where(eq(works.id, rows[0].id));
+    res.json({ ok: true, data: { id: rows[0].id, title: title } });
+  })
+);
+
 /** DELETE /api/works/:id?userId= — 删除自己的作品（含草稿，留言/点赞由外键级联删除） */
 router.delete(
   '/:id',

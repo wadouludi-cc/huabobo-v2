@@ -709,6 +709,10 @@
     },
 
     /** 本地模式：没有后端就没有订单详情 / 沟通记录 */
+    renameWork: function () {
+      return delay({ ok: false, message: '重命名需要连接后台服务' });
+    },
+
     getMyCustomOrder: function () {
       return delay(null);
     },

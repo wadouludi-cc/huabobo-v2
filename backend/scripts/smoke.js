@@ -600,6 +600,20 @@ async function req(method, path, body, token) {
     r = await req('GET', '/api/works/' + cwid + '/reviews');
     check('published work reviews public', r.status === 200 && (r.data.data || []).length === 1, r.data);
 
+    // 重命名：只改标题，不改变发布状态
+    r = await req('PATCH', '/api/works/' + cwid, { title: '改名后的定制作品' }, utoken);
+    check('rename work 200', r.status === 200 && r.data.data.title === '改名后的定制作品', r.data);
+    r = await req('GET', '/api/works/' + cwid, undefined, utoken);
+    check(
+      'rename keeps published status',
+      r.status === 200 && r.data.data.title === '改名后的定制作品' && r.data.data.status === 'published',
+      r.data
+    );
+    r = await req('PATCH', '/api/works/' + cwid, { title: '偷改别人的' }, btoken);
+    check('other user cannot rename work', r.status === 404, r.status);
+    r = await req('PATCH', '/api/works/' + cwid, { title: '   ' }, utoken);
+    check('empty work title rejected', r.status === 400, r.status);
+
     r = await req('POST', '/api/custom-orders/' + coid + '/review', {
       rating: 4,
       content: '改一下点评：整体满意',

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户主页 — 指间塑</title>
-  <link rel="stylesheet" href="css/style.css?v=20261205b">
+  <link rel="stylesheet" href="css/style.css?v=20261205c">
 </head>
 <body>
   <header class="site-header">
@@ -191,6 +191,24 @@
     </div>
   </div>
 
+  <div id="profile-rename-dialog" class="profile-dialog" aria-hidden="true">
+    <div class="profile-dialog__panel profile-rename-dialog__panel" role="dialog" aria-labelledby="profile-rename-title">
+      <h3 id="profile-rename-title" class="profile-dialog__title">作品重命名</h3>
+      <label class="profile-dialog__field">
+        <span>作品名称</span>
+        <input type="text" id="profile-rename-input" class="profile-dialog__input" maxlength="40" placeholder="给作品起个名字" autocomplete="off">
+      </label>
+      <div class="profile-brief-meta">
+        <span id="profile-rename-error" class="profile-brief-error" role="alert"></span>
+        <span class="profile-brief-count"><b id="profile-rename-count">0</b>/40</span>
+      </div>
+      <div class="profile-dialog__actions">
+        <button type="button" id="profile-rename-cancel" class="btn btn-outline">取消</button>
+        <button type="button" id="profile-rename-save" class="btn btn-primary">保存</button>
+      </div>
+    </div>
+  </div>
+
   <div id="profile-brief-dialog" class="profile-dialog" aria-hidden="true">
     <div class="profile-dialog__panel profile-brief-dialog__panel" role="dialog" aria-labelledby="profile-brief-title">
       <h3 id="profile-brief-title" class="profile-dialog__title">新增作品 · 先说说你的想法</h3>
@@ -248,10 +266,10 @@
   <script src="js/utils.js?v=20261205" defer></script>
   <script src="js/api-config.js?v=20260521"></script>
   <script src="js/db-seed.js" defer></script>
-  <script src="js/api.js?v=20261204f" defer></script>
-  <script src="js/api-remote.js?v=20261204f" defer></script>
+  <script src="js/api.js?v=20261205c" defer></script>
+  <script src="js/api-remote.js?v=20261205c" defer></script>
   <script src="js/camera-utils.js?v=20261204" defer></script>
-  <script src="js/profile-page.js?v=20261205b" defer></script>
+  <script src="js/profile-page.js?v=20261205c" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>
