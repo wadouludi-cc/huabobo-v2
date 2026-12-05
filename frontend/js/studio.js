@@ -182,6 +182,8 @@ let savedControlsState = null;
 let savedHintCardHtml = null;
 let savedDoughY = WORKBENCH_TOP_Y;
 let lastSavedWorkId = null;
+/** 当前作品的标题：来自「新增作品」填写的名称 / 编辑旧作品 / 本次保存过的名字 */
+let currentWorkTitle = '';
 let arStream = null;
 let currentColor = COLORS.eggYolk;
 
@@ -1657,6 +1659,7 @@ async function loadWorkForEdit(workId) {
     return;
   }
   lastSavedWorkId = work.id;
+  currentWorkTitle = work.title || '';
   if (!work.studio) {
     setStatus('正在编辑：「' + work.title + '」（无模型快照，请重新捏制）');
     return;
@@ -1768,8 +1771,7 @@ function getShareDialogEls() {
 function openShareDialog() {
   const els = getShareDialogEls();
   if (!els.dialog) return;
-  const defaultTitle = 'DIY 面塑 · ' + new Date().toLocaleDateString('zh-CN');
-  if (els.title) els.title.value = defaultTitle;
+  if (els.title) els.title.value = currentWorkTitle || defaultWorkTitle();
   if (els.desc) els.desc.value = '在指间塑数字化体验工作台捏制的面塑作品。';
   els.dialog.classList.add('is-open');
   els.dialog.setAttribute('aria-hidden', 'false');
@@ -1792,11 +1794,14 @@ function getSaveDialogEls() {
   };
 }
 
+function defaultWorkTitle() {
+  return 'DIY 面塑 · ' + new Date().toLocaleDateString('zh-CN');
+}
+
 function openSaveDialog() {
   const els = getSaveDialogEls();
   if (!els.dialog) return;
-  const defaultTitle = 'DIY 面塑 · ' + new Date().toLocaleDateString('zh-CN');
-  if (els.title) els.title.value = defaultTitle;
+  if (els.title) els.title.value = currentWorkTitle || defaultWorkTitle();
   els.dialog.classList.add('is-open');
   els.dialog.setAttribute('aria-hidden', 'false');
   refreshLucide();
@@ -1809,9 +1814,24 @@ function closeSaveDialog() {
   els.dialog.setAttribute('aria-hidden', 'true');
 }
 
+/** 从「我的 → 新增作品」进来时，作品名称已经在弹窗里填过，保存时不再弹标题框 */
+function enteredFromNewWork() {
+  return typeof ZJS !== 'undefined' && ZJS.getQuery && !!ZJS.getQuery('brief');
+}
+
 function saveModelDraft() {
   if (typeof Api === 'undefined' || !Api.saveStudioWork) {
     alert('数据服务未加载');
+    return;
+  }
+  if (currentWorkTitle) {
+    doSaveWork(currentWorkTitle);
+    return;
+  }
+  /* 从「新增作品」入口进来：弹窗里填的名字（或默认名）直接用，不再打断 */
+  if (enteredFromNewWork()) {
+    const brief = readStudioBrief();
+    doSaveWork((brief && brief.title) || defaultWorkTitle());
     return;
   }
   openSaveDialog();
@@ -1827,8 +1847,15 @@ function currentWorkRequirement() {
 async function confirmSaveDraft() {
   if (typeof Api === 'undefined' || !Api.saveStudioWork) return;
   const els = getSaveDialogEls();
-  const title = (els.title && els.title.value.trim()) || 'DIY 面塑作品';
+  const title = (els.title && els.title.value.trim()) || defaultWorkTitle();
   closeSaveDialog();
+  await doSaveWork(title);
+}
+
+/** 真正落库：标题定了之后就不再弹框，重复保存只更新同一个作品 */
+async function doSaveWork(title) {
+  if (typeof Api === 'undefined' || !Api.saveStudioWork) return;
+  currentWorkTitle = title;
   setStatus('正在保存模型…');
   try {
     await new Promise(function (resolve) {
@@ -4160,9 +4187,10 @@ function readStudioBrief() {
   const text = data && data.text ? String(data.text).trim() : '';
   if (!text) return null;
   const createdAt = Number(data.createdAt) || 0;
+  const title = data && data.title ? String(data.title).trim().slice(0, 30) : '';
   const explicit = typeof ZJS !== 'undefined' && ZJS.getQuery && ZJS.getQuery('brief');
   if (!explicit && createdAt && Date.now() - createdAt > STUDIO_BRIEF_TTL) return null;
-  return { text: text.slice(0, 200), createdAt: createdAt };
+  return { text: text.slice(0, 200), title: title, createdAt: createdAt };
 }
 
 function renderStudioBrief() {

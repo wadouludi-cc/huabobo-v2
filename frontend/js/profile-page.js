@@ -1040,6 +1040,7 @@
   function briefEls() {
     return {
       dialog: document.getElementById('profile-brief-dialog'),
+      titleInput: document.getElementById('profile-brief-title-input'),
       input: document.getElementById('profile-brief-input'),
       error: document.getElementById('profile-brief-error'),
       count: document.getElementById('profile-brief-count'),
@@ -1132,8 +1133,12 @@
           if (cur.input) cur.input.focus();
           return;
         }
+        var workTitle = cur.titleInput ? cur.titleInput.value.trim().slice(0, 30) : '';
         try {
-          localStorage.setItem(STUDIO_BRIEF_KEY, JSON.stringify({ text: text, createdAt: Date.now() }));
+          localStorage.setItem(
+            STUDIO_BRIEF_KEY,
+            JSON.stringify({ text: text, title: workTitle, createdAt: Date.now() })
+          );
         } catch (e) {}
         if (cur.confirm) {
           cur.confirm.disabled = true;
@@ -1184,6 +1189,9 @@
         var raw = localStorage.getItem(STUDIO_BRIEF_KEY);
         var data = raw ? JSON.parse(raw) : null;
         if (data && data.text) els.input.value = String(data.text).slice(0, 200);
+        if (data && data.title && els.titleInput && !els.titleInput.value) {
+          els.titleInput.value = String(data.title).slice(0, 30);
+        }
       } catch (e) {}
     }
     if (els.error) els.error.textContent = '';

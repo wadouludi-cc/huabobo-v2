@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>用户主页 — 指间塑</title>
-  <link rel="stylesheet" href="css/style.css?v=20261204m">
+  <link rel="stylesheet" href="css/style.css?v=20261205b">
 </head>
 <body>
   <header class="site-header">
@@ -198,6 +198,17 @@
         写下这个作品喜欢什么、要什么特殊元素、想再加点什么。进入 DIY 工作台后，这段需求会一直显示在「操作提示」里，照着捏就行。
       </p>
       <label class="profile-dialog__field">
+        <span>作品名称</span>
+        <input
+          id="profile-brief-title-input"
+          type="text"
+          maxlength="30"
+          class="profile-dialog__input"
+          placeholder="给作品起个名字，例：春日暖阳"
+          autocomplete="off"
+        >
+      </label>
+      <label class="profile-dialog__field">
         <span>作品需求</span>
         <textarea
           id="profile-brief-input"
@@ -240,7 +251,7 @@
   <script src="js/api.js?v=20261204f" defer></script>
   <script src="js/api-remote.js?v=20261204f" defer></script>
   <script src="js/camera-utils.js?v=20261204" defer></script>
-  <script src="js/profile-page.js?v=20261205" defer></script>
+  <script src="js/profile-page.js?v=20261205b" defer></script>
   <script src="js/main.js" defer></script>
 </body>
 </html>

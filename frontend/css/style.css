@@ -2329,10 +2329,14 @@ a.gallery-item:hover,
   overflow-y: auto;
 }
 
-.profile-brief-dialog__panel .profile-dialog__input {
+.profile-brief-dialog__panel textarea.profile-dialog__input {
   resize: vertical;
   min-height: 110px;
   line-height: 1.6;
+}
+
+.profile-brief-dialog__panel input.profile-dialog__input {
+  height: 42px;
 }
 
 .profile-brief-chips {
