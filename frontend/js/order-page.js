@@ -1,6 +1,6 @@
 /**
  * 订单详情 order.html?id=xxx — 仅订单本人可见
- * 展示订单信息、需求记录、与手艺人的沟通记录，并支持随时追加需求
+ * 展示订单信息、售后记录、客服回复，并支持随时追加售后
  */
 (function () {
   var root = document.getElementById('order-root');
@@ -82,7 +82,7 @@
     var messages = o.messages || [];
     var threadHtml = messages.length
       ? messages.map(messageHtml).join('')
-      : '<p class="order-thread-empty">还没有追加需求。做的时候想到什么，都可以在这里告诉手艺人。</p>';
+      : '<p class="order-thread-empty">还没有售后留言，有需要可以在这里告诉我们。</p>';
 
     document.title = (w.title || '订单详情') + ' — 指间塑';
 
@@ -104,16 +104,16 @@
       '</div></header>' +
       '<div class="order-detail-grid">' +
       '<section class="order-panel">' +
-      '<h2>需求记录</h2>' +
+      '<h2>售后记录</h2>' +
       '<p class="order-note">' + (o.note ? esc(o.note) : '下单时没有填写需求。') + '</p>' +
-      '<h2>沟通记录<span class="order-thread-count">' + messages.length + ' 条</span></h2>' +
+      '<h2>客服回复<span class="order-thread-count">' + messages.length + ' 条</span></h2>' +
       '<div class="order-thread" id="order-thread">' + threadHtml + '</div>' +
       '<form class="order-ask-form" id="order-ask-form">' +
-      '<label for="order-ask-input">追加需求 / 提问</label>' +
+      '<label for="order-ask-input">追加售后</label>' +
       '<textarea id="order-ask-input" rows="4" maxlength="500" placeholder="例：底座再加一圈小福字，颜色想再红一点；或者想问问大概什么时候能做好"></textarea>' +
       '<div class="order-ask-actions">' +
       '<span class="order-ask-count"><b id="order-ask-count">0</b>/500</span>' +
-      '<button type="submit" class="btn btn-primary" id="order-ask-submit">提交需求</button>' +
+      '<button type="submit" class="btn btn-primary" id="order-ask-submit">提交</button>' +
       '</div>' +
       '<p class="order-ask-msg" id="order-ask-msg" role="status"></p>' +
       '</form>' +
@@ -171,11 +171,11 @@
       }
       btn.disabled = true;
       btn.textContent = '提交中…';
-      /* 提交需求时响一声，提醒用户已经发出去了 */
+      /* 提交售后时响一声，提醒用户已经发出去了 */
       if (ZJS.playOrderPushSound) ZJS.playOrderPushSound();
       Api.addCustomOrderMessage(o.id, text).then(function (res) {
         btn.disabled = false;
-        btn.textContent = '提交需求';
+        btn.textContent = '提交';
         if (!res || !res.ok) {
           if (msgEl) {
             msgEl.textContent = (res && res.message) || '提交失败，请稍后重试';
