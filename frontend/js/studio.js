@@ -1660,6 +1660,7 @@ async function loadWorkForEdit(workId) {
   }
   lastSavedWorkId = work.id;
   currentWorkTitle = work.title || '';
+  loadWorkDemands(work.id);
   if (!work.studio) {
     setStatus('正在编辑：「' + work.title + '」（无模型快照，请重新捏制）');
     return;
@@ -4145,17 +4146,68 @@ function readStudioBrief() {
   return { text: text.slice(0, 200), title: title, createdAt: createdAt };
 }
 
-function renderStudioBrief() {
-  const brief = readStudioBrief();
-  const box = document.getElementById('studio-brief');
-  const textEl = document.getElementById('studio-brief-text');
-  if (!brief || !box || !textEl) {
-    if (box) box.hidden = true;
-    return false;
+/* 作品详情里提的「新增需求」：进工作台时拉最近 3 条放到操作提示里 */
+let studioWorkDemands = [];
+let studioWorkDemandsTotal = 0;
+
+async function loadWorkDemands(workId) {
+  studioWorkDemands = [];
+  studioWorkDemandsTotal = 0;
+  if (!workId || !Api || !Api.getWorkEngagement) return;
+  try {
+    const eng = await Api.getWorkEngagement(workId);
+    const uid = Api.getCurrentUserId ? Api.getCurrentUserId() : '';
+    const mine = ((eng && eng.comments) || []).filter(function (c) {
+      return c && c.userId && String(c.userId) === String(uid);
+    });
+    /* 接口按时间倒序返回，取最新 3 条，数量仍显示总数 */
+    studioWorkDemandsTotal = mine.length;
+    studioWorkDemands = mine.slice(0, 3);
+  } catch (e) {
+    studioWorkDemands = [];
+    studioWorkDemandsTotal = 0;
   }
-  textEl.textContent = brief.text;
-  box.hidden = false;
-  return true;
+  renderStudioBrief();
+}
+
+function renderStudioBrief() {
+  const box = document.getElementById('studio-brief');
+  if (!box) return false;
+  const brief = readStudioBrief();
+  const hasBrief = !!(brief && brief.text);
+  const headEl = document.getElementById('studio-brief-head');
+  const textEl = document.getElementById('studio-brief-text');
+  if (headEl) headEl.hidden = !hasBrief;
+  if (textEl) {
+    textEl.hidden = !hasBrief;
+    textEl.textContent = hasBrief ? brief.text : '';
+  }
+
+  const demandsWrap = document.getElementById('studio-work-demands');
+  const demandsList = document.getElementById('studio-work-demands-list');
+  const demandsCount = document.getElementById('studio-work-demands-count');
+  const hasDemands = studioWorkDemands.length > 0;
+  if (demandsWrap) demandsWrap.hidden = !hasDemands;
+  if (demandsList) {
+    demandsList.innerHTML = hasDemands
+      ? studioWorkDemands
+          .map(function (d) {
+            return '<li>' + ZJS.escapeHtml(d.text) + '</li>';
+          })
+          .join('')
+      : '';
+  }
+  if (demandsCount) {
+    demandsCount.textContent = hasDemands
+      ? studioWorkDemandsTotal > studioWorkDemands.length
+        ? '共 ' + studioWorkDemandsTotal + ' 条 · 最近 ' + studioWorkDemands.length + ' 条'
+        : '共 ' + studioWorkDemandsTotal + ' 条'
+      : '';
+  }
+
+  const show = hasBrief || hasDemands;
+  box.hidden = !show;
+  return show;
 }
 
 function setupStudioBrief() {
@@ -4168,8 +4220,7 @@ function setupStudioBrief() {
       try {
         localStorage.removeItem(STUDIO_BRIEF_KEY);
       } catch (err) {}
-      const box = document.getElementById('studio-brief');
-      if (box) box.hidden = true;
+      renderStudioBrief();
       if (hintStatusEl) hintStatusEl.textContent = '已清除创作需求';
     });
   }
