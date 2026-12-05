@@ -1785,33 +1785,8 @@ function closeShareDialog() {
   els.dialog.setAttribute('aria-hidden', 'true');
 }
 
-function getSaveDialogEls() {
-  return {
-    dialog: document.getElementById('studio-save-dialog'),
-    title: document.getElementById('save-draft-title'),
-    confirm: document.getElementById('save-draft-confirm'),
-    cancel: document.getElementById('save-draft-cancel')
-  };
-}
-
 function defaultWorkTitle() {
   return 'DIY 面塑 · ' + new Date().toLocaleDateString('zh-CN');
-}
-
-function openSaveDialog() {
-  const els = getSaveDialogEls();
-  if (!els.dialog) return;
-  if (els.title) els.title.value = currentWorkTitle || defaultWorkTitle();
-  els.dialog.classList.add('is-open');
-  els.dialog.setAttribute('aria-hidden', 'false');
-  refreshLucide();
-}
-
-function closeSaveDialog() {
-  const els = getSaveDialogEls();
-  if (!els.dialog) return;
-  els.dialog.classList.remove('is-open');
-  els.dialog.setAttribute('aria-hidden', 'true');
 }
 
 /** 从「我的 → 新增作品」进来时，作品名称已经在弹窗里填过，保存时不再弹标题框 */
@@ -1819,22 +1794,15 @@ function enteredFromNewWork() {
   return typeof ZJS !== 'undefined' && ZJS.getQuery && !!ZJS.getQuery('brief');
 }
 
+/** 保存模型：直接用当前作品名；没有名字就用「新增作品」里填的或默认名，不再弹标题框 */
 function saveModelDraft() {
   if (typeof Api === 'undefined' || !Api.saveStudioWork) {
     alert('数据服务未加载');
     return;
   }
-  if (currentWorkTitle) {
-    doSaveWork(currentWorkTitle);
-    return;
-  }
-  /* 从「新增作品」入口进来：弹窗里填的名字（或默认名）直接用，不再打断 */
-  if (enteredFromNewWork()) {
-    const brief = readStudioBrief();
-    doSaveWork((brief && brief.title) || defaultWorkTitle());
-    return;
-  }
-  openSaveDialog();
+  const brief = enteredFromNewWork() ? readStudioBrief() : null;
+  const title = currentWorkTitle || (brief && brief.title) || defaultWorkTitle();
+  doSaveWork(title);
 }
 
 /** 「新增作品」带来的定制需求：编辑旧作品时不带，避免覆盖作品原有需求 */
@@ -1842,14 +1810,6 @@ function currentWorkRequirement() {
   if (typeof ZJS !== 'undefined' && ZJS.getQuery && ZJS.getQuery('edit')) return undefined;
   const brief = readStudioBrief();
   return brief && brief.text ? brief.text : undefined;
-}
-
-async function confirmSaveDraft() {
-  if (typeof Api === 'undefined' || !Api.saveStudioWork) return;
-  const els = getSaveDialogEls();
-  const title = (els.title && els.title.value.trim()) || defaultWorkTitle();
-  closeSaveDialog();
-  await doSaveWork(title);
 }
 
 /** 真正落库：标题定了之后就不再弹框，重复保存只更新同一个作品 */
@@ -1952,7 +1912,6 @@ function setupSaveShareUI() {
   const btnSave = document.getElementById('btn-save-model');
   const btnShare = document.getElementById('btn-share-gallery');
   const shareEls = getShareDialogEls();
-  const saveEls = getSaveDialogEls();
 
   if (btnSave) btnSave.addEventListener('click', saveModelDraft);
   if (btnShare) btnShare.addEventListener('click', publishToGallery);
@@ -1963,13 +1922,6 @@ function setupSaveShareUI() {
   if (shareEls.dialog) {
     shareEls.dialog.addEventListener('click', (e) => {
       if (e.target === shareEls.dialog) closeShareDialog();
-    });
-  }
-  if (saveEls.confirm) saveEls.confirm.addEventListener('click', confirmSaveDraft);
-  if (saveEls.cancel) saveEls.cancel.addEventListener('click', closeSaveDialog);
-  if (saveEls.dialog) {
-    saveEls.dialog.addEventListener('click', (e) => {
-      if (e.target === saveEls.dialog) closeSaveDialog();
     });
   }
   setupARSaveDialog();

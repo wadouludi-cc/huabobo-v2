@@ -270,28 +270,6 @@
     </div>
   </div>
 
-  <div id="studio-save-dialog" class="studio-dialog" aria-hidden="true">
-    <div class="studio-dialog__panel" role="dialog" aria-labelledby="save-dialog-title">
-      <div class="studio-dialog__head">
-        <h3 id="save-dialog-title" class="studio-dialog__title">保存模型草稿</h3>
-        <p class="studio-dialog__desc">保存至「我的」主页，可继续编辑或分享到展厅。</p>
-      </div>
-      <div class="studio-dialog__body">
-        <label class="studio-field">
-          <span class="studio-field__label">作品标题</span>
-          <input type="text" id="save-draft-title" maxlength="40" class="studio-input" placeholder="例：春日锦鲤面团">
-        </label>
-        <div class="studio-dialog__actions">
-          <button type="button" id="save-draft-cancel" class="studio-btn studio-btn--ghost">取消</button>
-          <button type="button" id="save-draft-confirm" class="studio-btn studio-btn--primary">
-            <i data-lucide="save"></i>
-            确认保存
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="studio-share-dialog" class="studio-dialog" aria-hidden="true">
     <div class="studio-dialog__panel studio-dialog__panel--wide" role="dialog" aria-labelledby="share-dialog-title">
       <button type="button" id="share-cancel-top" class="studio-dialog__close" aria-label="关闭">
@@ -400,7 +378,7 @@
       function loadStudio() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'js/studio.js?v=20261205c';
+        s.src = 'js/studio.js?v=20261205d';
         document.body.appendChild(s);
       }
       loadStudio();
