@@ -2325,8 +2325,8 @@ function setHumanFullscreen(on) {
     humanFsStage.appendChild(humanSectionEl);
     humanFsEl.hidden = false;
     humanFsEl.setAttribute('aria-hidden', 'false');
-    // 数字人自己的背景色/背景图铺满全屏，和卡片底色接得上，不会出现横向接缝
-    humanFsEl.style.background = (humanFigureEl && humanFigureEl.style.background) || '';
+    // 数字人自己的背景图铺满全屏：贴底 + 底部地面色带，人像才落在照片的地面上
+    applyHumanFsBackdrop(activeHumanConfig);
     if (app) app.classList.add('is-human-fs');
     // 侧栏小图只取胯部以上，全屏要整个人站在中间
     if (humanAvatar && humanAvatar.setFraming) humanAvatar.setFraming('full');
@@ -2352,6 +2352,9 @@ function setHumanFullscreen(on) {
     }
     humanFsEl.hidden = true;
     humanFsEl.setAttribute('aria-hidden', 'true');
+    humanFsEl.classList.remove('has-bg-image');
+    humanFsEl.style.removeProperty('--human-fs-image');
+    humanFsEl.style.removeProperty('--human-fs-ground');
     humanFsEl.style.background = '';
     if (app) app.classList.remove('is-human-fs');
     if (humanAvatar && humanAvatar.setFraming) humanAvatar.setFraming('card');
@@ -2551,6 +2554,113 @@ function applyHumanBackground(active) {
   } else {
     humanFigureEl.style.background = bg.color || '#f3ebe0';
   }
+  // 全屏中换了配置，背景层要跟着刷新
+  if (humanFullscreen) applyHumanFsBackdrop(active);
+}
+
+/* 背景图地面色的缓存：同一张图只算一次 */
+let humanFsToneKey = '';
+let humanFsTone = '';
+
+/**
+ * 从背景图下半部取一个地面均色，当全屏底部色带的颜色。
+ * 横向只取中间一半（数字人站的那片地面），再按亮度筛一遍，避开暗色物件把颜色拉深。
+ * 后端 /uploads 带 Access-Control-Allow-Origin: *，可以读像素；读不到就退回配置底色。
+ */
+function sampleBackdropTone(url) {
+  if (!url) return Promise.resolve('');
+  if (humanFsToneKey === url) return Promise.resolve(humanFsTone);
+  return new Promise(function (resolve) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = function () {
+      try {
+        const w = 64;
+        const h = Math.max(24, Math.round((img.naturalHeight / img.naturalWidth) * w));
+        const cv = document.createElement('canvas');
+        cv.width = w;
+        cv.height = h;
+        const ctx = cv.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, w, h);
+        // 纵向 78%~88%：紧挨色带上沿的那段地面，色带和上方图片才接得上
+        const y0 = Math.round(h * 0.78);
+        const y1 = Math.max(y0 + 1, Math.round(h * 0.88));
+        const bw = Math.max(1, Math.round(w * 0.4));
+        const bx = Math.round(w * 0.3);
+        const px = ctx.getImageData(bx, y0, bw, y1 - y0).data;
+        const list = [];
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i + 3] < 8) continue;
+          list.push([
+            px[i],
+            px[i + 1],
+            px[i + 2],
+            px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114
+          ]);
+        }
+        if (!list.length) {
+          resolve('');
+          return;
+        }
+        list.sort(function (a, b) {
+          return a[3] - b[3];
+        });
+        const from = Math.floor(list.length * 0.5);
+        const to = Math.max(from + 1, Math.floor(list.length * 0.82));
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let n = 0;
+        for (let i = from; i < to; i += 1) {
+          r += list[i][0];
+          g += list[i][1];
+          b += list[i][2];
+          n += 1;
+        }
+        const tone = n
+          ? 'rgb(' + Math.round(r / n) + ', ' + Math.round(g / n) + ', ' + Math.round(b / n) + ')'
+          : '';
+        humanFsToneKey = url;
+        humanFsTone = tone;
+        resolve(tone);
+      } catch (e) {
+        resolve('');
+      }
+    };
+    img.onerror = function () {
+      resolve('');
+    };
+    img.crossOrigin = 'anonymous';
+    img.src = url;
+  });
+}
+
+/**
+ * 全屏背景：图片贴底（center bottom）而不是垂直居中 ——
+ * cover 居中会把照片上下一起裁，底部地面被裁掉，数字人就像悬在半空。
+ * 图片层再以顶边为原点放大一点，把图片最底下那条重复 / 错位的接缝顶出画面，
+ * 剩下的一点点由底部地面色带兜住。
+ */
+function applyHumanFsBackdrop(active) {
+  if (!humanFsEl) return;
+  const bg = (active && active.background) || {};
+  const image = bg.type === 'image' ? resolveMediaUrl(bg.image) : '';
+  if (!image) {
+    humanFsEl.classList.remove('has-bg-image');
+    humanFsEl.style.background = '';
+    humanFsEl.style.removeProperty('--human-fs-image');
+    humanFsEl.style.removeProperty('--human-fs-ground');
+    return;
+  }
+  // 图片交给 ::before 那一层画，这里只留兜底底色
+  humanFsEl.style.background = '';
+  humanFsEl.classList.add('has-bg-image');
+  humanFsEl.style.setProperty('--human-fs-image', 'url("' + image + '")');
+  humanFsEl.style.setProperty('--human-fs-ground', bg.color || '#cbbfa9');
+  sampleBackdropTone(image).then(function (tone) {
+    if (!tone || !humanFullscreen || !humanFsEl) return;
+    humanFsEl.style.setProperty('--human-fs-ground', tone);
+  });
 }
 
 function initHumanAvatar(active) {
