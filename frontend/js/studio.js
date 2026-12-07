@@ -139,6 +139,10 @@ const HUMAN_GREETING =
 
 let humanPhase = 'idle';
 let humanFullscreen = false;
+/** 最近一次「数字版点评」拍的案板截图：中途切全屏、退出再进来都要能补回右侧卡片 */
+let lastDigitalShot = '';
+/** 当前/最近一次点评的类型：digital | real，用于拦住迟到的语音回调改错状态 */
+let humanReviewKind = '';
 /** 全屏前数字人整块所在的父节点与后继节点，还原时原位插回去 */
 let humanSectionHome = null;
 let humanSpeakTimer = 0;
@@ -2278,6 +2282,19 @@ function showHumanShot(dataUrl) {
   setHumanFsCard(true);
 }
 
+/**
+ * 点评还没结束就切全屏（或退出再进）：把那张案板截图补到右边。
+ * 先点点评、后点全屏时 reviewDigitalWork 里没赶上拍，这里补拍一张。
+ */
+function syncDigitalShotInFullscreen() {
+  if (!humanFullscreen) return;
+  if (humanPhase !== 'reviewing' && humanPhase !== 'wrapup') return;
+  if (!lastDigitalShot && loadedModels.length) {
+    lastDigitalShot = captureDigitalShot() || captureWorkThumbnail() || '';
+  }
+  if (lastDigitalShot) showHumanShot(lastDigitalShot);
+}
+
 function syncHumanFsButton() {
   if (!humanFsBtn) return;
   humanFsBtn.innerHTML = humanFullscreen
@@ -2317,9 +2334,14 @@ function setHumanFullscreen(on) {
       if (!humanFullscreen) return;
       if (humanAvatar && humanAvatar.resize) humanAvatar.resize();
       if (humanAvatar && humanAvatar.setFraming) humanAvatar.setFraming('full');
+      // 点评中途才切全屏的，补上右侧的案板截图
+      syncDigitalShotInFullscreen();
     });
-    setStatus('数字人已全屏：脚下按钮开始交互，右上角图标可还原');
-    if (hintStatusEl) hintStatusEl.textContent = '全屏数字人模式';
+    // 点评进行中切全屏：状态栏还留给点评进度，别被全屏说明盖掉
+    if (humanPhase !== 'reviewing' && humanPhase !== 'wrapup') {
+      setStatus('数字人已全屏：脚下按钮开始交互，右上角图标可还原');
+      if (hintStatusEl) hintStatusEl.textContent = '全屏数字人模式';
+    }
   } else {
     hideHumanShot();
     if (humanSectionHome && humanSectionHome.parent) {
@@ -2336,15 +2358,21 @@ function setHumanFullscreen(on) {
       if (humanFullscreen) return;
       if (humanAvatar && humanAvatar.resize) humanAvatar.resize();
     });
-    setStatus('已还原数字人画面');
-    if (hintStatusEl) hintStatusEl.textContent = '可再次全屏或开始数字人交互';
+    // 点评还没结束时退出全屏，状态仍是点评进度
+    if (humanPhase !== 'reviewing' && humanPhase !== 'wrapup') {
+      setStatus('已还原数字人画面');
+      if (hintStatusEl) hintStatusEl.textContent = '可再次全屏或开始数字人交互';
+    }
   }
 }
 
 function setHumanActions(phase) {
   humanPhase = phase;
-  // 回到待机 / 重新选择时，案板截图收起
-  if (phase === 'idle' || phase === 'choose') hideHumanShot();
+  // 回到待机 / 重新选择时，案板截图收起；点评类型也一并清掉
+  if (phase === 'idle' || phase === 'choose' || phase === 'greeting') {
+    hideHumanShot();
+    humanReviewKind = '';
+  }
   // 点评 / 拍摄开始时，收掉还在进行的打招呼手势，避免和思考动作叠在一起
   if (humanAvatar && (phase === 'reviewing' || phase === 'camera')) humanAvatar.clearGestures();
   if (humanActionsIdle) humanActionsIdle.hidden = !humanAvailable || phase !== 'idle';
@@ -3700,14 +3728,15 @@ function buildFolkTalk(rec) {
 }
 
 function afterDigitalReviewSpoken() {
-  if (humanPhase === 'idle') return;
+  // 语音播报可能很晚才结束：期间用户已经改去拍实物/结束交互的，别再改状态
+  if (humanPhase !== 'reviewing' || humanReviewKind !== 'digital') return;
   setHumanActions('wrapup');
   setStatus('数字版点评完成，可继续或结束');
   if (hintStatusEl) hintStatusEl.textContent = '继续点评 3D 模型，或结束交互';
 }
 
 function afterRealReviewSpoken() {
-  if (humanPhase === 'idle') return;
+  if (humanPhase !== 'reviewing' || humanReviewKind !== 'real') return;
   setHumanActions('realFollowup');
   setStatus('实物点评完成，可听民俗寓意或结束评价');
   if (hintStatusEl) hintStatusEl.textContent = '讲解民俗寓意，或结束本次实物评价';
@@ -3764,7 +3793,8 @@ function startHumanSession() {
   // 问候语也要走 TTS 合成：先挂思考动画，出声时自动切换说话态
   setHumanThinking(true);
   setHumanSpeech(HUMAN_GREETING, true, function () {
-    if (humanPhase === 'idle') return;
+    // 问候语期间用户可能已经点了点评/拍摄：别把状态拽回选择面板，会把刚浮出的截图收掉
+    if (humanPhase !== 'greeting') return;
     setHumanActions('choose');
     setStatus('请选择点评数字版或真实实物');
     if (hintStatusEl) hintStatusEl.textContent = '选择一种点评方式';
@@ -3775,11 +3805,15 @@ async function reviewDigitalWork() {
   clearRealFreeze();
   stopRealReviewCamera();
   setHumanActions('reviewing');
-  // 全屏时把案板上的数字版花饽饽拍成一张截图，浮在数字人旁边对着点评
+  humanReviewKind = 'digital';
+  // 全屏时把案板上的数字版花饽饽拍成一张截图，浮在数字人旁边对着点评；
+  // 非全屏开评的，之后切全屏由 syncDigitalShotInFullscreen 补拍
+  lastDigitalShot = '';
   if (humanFullscreen) {
     const shot = loadedModels.length
       ? captureDigitalShot() || captureWorkThumbnail()
       : '';
+    lastDigitalShot = shot || '';
     if (shot) showHumanShot(shot);
     else hideHumanShot();
   }
@@ -3948,6 +3982,7 @@ async function confirmRealReviewShot() {
   }
   realReviewBusy = true;
   setHumanActions('reviewing');
+  humanReviewKind = 'real';
   setStatus('正在捕获实拍图…');
   try {
     if (realCamVideo.readyState < 2) {
