@@ -2271,6 +2271,18 @@
     linear-gradient(180deg, #f8f3ea 0%, #f2ebdf 56%, #e5dac7 100%);
 }
 
+/* 右侧截图卡片的宽度：数字版截图与实物定格照共用，改一处两边一起变。
+   全屏层 .studio-human-fs 在 .studio-app 之外，变量放 :root 两边才读得到同一个值 */
+:root {
+  --fs-shot-w: min(600px, 48vw);
+}
+
+@media (max-width: 1199px) {
+  :root {
+    --fs-shot-w: min(600px, 44vw);
+  }
+}
+
 .studio-human-fs[hidden] {
   display: none !important;
 }
@@ -2406,18 +2418,40 @@
 }
 
 /* 点评数字版时浮出来的案板截图 */
+/* 出现截图 / 定格照时，舞台右侧让出卡片的位置，数字人整体左移不互相压住 */
+@media (min-width: 901px) {
+  .studio-human-fs.is-has-card .studio-human__canvas,
+  .studio-human-fs.is-has-card .studio-human__img {
+    left: 31%;
+    right: auto;
+    /* canvas / img 是替换元素，width:auto 会按内在像素比反推宽度，必须给算式 */
+    width: calc(69% - var(--fs-shot-w, 600px) - 64px);
+  }
+
+  .studio-human-fs.is-has-card .studio-human::after {
+    left: calc((131% - var(--fs-shot-w, 600px) - 64px) / 2);
+  }
+}
+
+/* 中等宽度：气泡收窄一点，别和让位后的数字人手臂贴上 */
+@media (min-width: 901px) and (max-width: 1199px) {
+  .studio-human-fs .studio-human__speech {
+    width: min(300px, 24vw);
+  }
+}
+
 .studio-human-fs__shot {
   position: absolute;
-  right: clamp(20px, 5vw, 88px);
+  right: clamp(16px, 3vw, 56px);
   top: 46%;
   z-index: 3;
-  width: min(300px, 24vw);
+  width: var(--fs-shot-w, 600px);
   margin: 0;
-  padding: 8px 8px 10px;
+  padding: 12px 12px 14px;
   background: #fffaf3;
   border: 1px solid rgba(196, 30, 58, 0.16);
-  border-radius: 16px;
-  box-shadow: 0 20px 50px rgba(20, 24, 36, 0.2);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(20, 24, 36, 0.22);
   transform: translateY(-50%) rotate(1.2deg);
   animation: studio-fs-shot-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -2431,13 +2465,13 @@
   width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
-  border-radius: 11px;
+  border-radius: 14px;
   background: #f3ebe0;
 }
 
 .studio-human-fs__shot figcaption {
-  margin-top: 7px;
-  font-size: 0.72rem;
+  margin-top: 9px;
+  font-size: 0.86rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-align: center;
@@ -2470,18 +2504,27 @@
 .studio-app.is-human-fs .studio-real-freeze.is-settled {
   inset: auto;
   top: 46%;
-  right: clamp(20px, 5vw, 88px);
+  right: clamp(16px, 3vw, 56px);
   left: auto;
   bottom: auto;
-  width: min(300px, 24vw);
-  max-height: 62vh;
-  border: 6px solid #fffaf3;
-  border-radius: 16px;
+  width: var(--fs-shot-w, 600px);
+  max-height: 74vh;
+  border: 8px solid #fffaf3;
+  border-radius: 20px;
   transform: translateY(-50%);
 }
 
-/* 窄屏：气泡和按钮走正常流，数字人依旧是全身居中 */
+/* 窄屏：卡片在右上角，数字人下移让出上半屏，头脸不被压住 */
 @media (max-width: 900px) {
+  .studio-human-fs.is-has-card .studio-human__canvas,
+  .studio-human-fs.is-has-card .studio-human__img {
+    top: 34%;
+    left: 0;
+    right: auto;
+    width: 100%;
+    height: 66%;
+  }
+
   .studio-human-fs .studio-human__speech {
     position: static;
     width: auto;
@@ -2525,18 +2568,19 @@
 
   .studio-human-fs__shot {
     top: 56px;
-    right: 12px;
-    width: 30vw;
-    max-width: 140px;
+    right: 10px;
+    width: 52vw;
+    max-width: 240px;
+    padding: 8px 8px 10px;
     transform: rotate(1.2deg);
     animation: none;
   }
 
   .studio-app.is-human-fs .studio-real-freeze.is-settled {
     top: 56px;
-    right: 12px;
-    width: 30vw;
-    max-width: 140px;
+    right: 10px;
+    width: 52vw;
+    max-width: 240px;
     transform: none;
   }
 }

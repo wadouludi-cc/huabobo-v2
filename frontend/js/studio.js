@@ -1825,13 +1825,13 @@ function captureDigitalShot() {
     const sy = Math.max(0, Math.min(ch - side, cy - side / 2));
 
     const out = document.createElement('canvas');
-    out.width = 512;
-    out.height = 512;
+    out.width = 768;
+    out.height = 768;
     const ctx = out.getContext('2d');
     ctx.fillStyle = '#f3ebe0';
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.drawImage(src, sx, sy, side, side, 0, 0, 512, 512);
-    dataUrl = out.toDataURL('image/jpeg', 0.88);
+    ctx.fillRect(0, 0, 768, 768);
+    ctx.drawImage(src, sx, sy, side, side, 0, 0, 768, 768);
+    dataUrl = out.toDataURL('image/jpeg', 0.9);
   } catch (e) {
     console.warn('[studio] 数字版截图失败', e);
     dataUrl = '';
@@ -2254,10 +2254,20 @@ function colorNameFromHex(hex) {
 
 /* —— 数字人全屏：整块搬进全屏层，交互流程一点不变 —— */
 
+/** 右侧有没有截图/定格照：有的话舞台收窄，数字人整体左移，两边不打架 */
+function setHumanFsCard(on) {
+  if (!humanFsEl) return;
+  const want = !!on && humanFullscreen;
+  if (humanFsEl.classList.contains('is-has-card') === want) return;
+  humanFsEl.classList.toggle('is-has-card', want);
+  if (humanAvatar && humanAvatar.resize) humanAvatar.resize();
+}
+
 function hideHumanShot() {
   if (!humanFsShotEl) return;
   humanFsShotEl.hidden = true;
   if (humanFsShotImg) humanFsShotImg.removeAttribute('src');
+  setHumanFsCard(false);
 }
 
 /** 全屏点评数字版时，把案板上这件 3D 模型拍成一张截图浮在数字人旁边 */
@@ -2265,6 +2275,7 @@ function showHumanShot(dataUrl) {
   if (!humanFsShotEl || !humanFsShotImg || !dataUrl) return;
   humanFsShotImg.src = dataUrl;
   humanFsShotEl.hidden = false;
+  setHumanFsCard(true);
 }
 
 function syncHumanFsButton() {
@@ -3722,6 +3733,7 @@ function clearRealFreeze() {
   }
   if (viewport) viewport.classList.remove('is-real-frozen');
   lastRealRecognition = null;
+  setHumanFsCard(false);
 }
 
 function resetHumanIdle() {
@@ -3855,6 +3867,8 @@ function settleRealFreezePhoto(dataUrl) {
     void realFreezeEl.offsetWidth;
     window.setTimeout(function () {
       realFreezeEl.classList.add('is-settled');
+      // 全屏时定格照也占右侧卡片位，舞台同步让位
+      setHumanFsCard(true);
     }, 40);
     window.setTimeout(resolve, 820);
   });
