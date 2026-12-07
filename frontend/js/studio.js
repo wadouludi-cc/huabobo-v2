@@ -1203,12 +1203,14 @@ function createModelCard(m) {
   btn.disabled = !m.enabled;
   btn.className = 'studio-model-card';
   const thumbHtml = m.thumbnail
-    ? '<img class="studio-model-card__thumb-img" src="' +
+    ? '<span class="studio-model-card__thumb-box"><img class="studio-model-card__thumb-img" src="' +
       m.thumbnail +
       '" alt="" loading="lazy" data-model-thumb="' +
       m.id +
-      '">'
-    : '<div class="studio-model-card__thumb" data-model-thumb="' + m.id + '"></div>';
+      '"></span>'
+    : '<span class="studio-model-card__thumb-box"><span class="studio-model-card__thumb" data-model-thumb="' +
+      m.id +
+      '"></span></span>';
   btn.innerHTML =
     thumbHtml +
     '<div class="min-w-0"><span class="studio-model-card__name">' +

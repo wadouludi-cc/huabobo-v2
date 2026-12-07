@@ -1143,12 +1143,17 @@
   border-radius: 16px;
 }
 
-.studio-model-list--dialog .studio-model-card__thumb,
-.studio-model-list--dialog .studio-model-card__thumb-img {
+.studio-model-list--dialog .studio-model-card__thumb-box {
   width: 100%;
   height: auto;
   aspect-ratio: 1 / 1;
   border-radius: 14px;
+}
+
+/* 后端缩略图四周留白较多，放大一点让模型占满卡片；溢出部分由外框裁掉 */
+.studio-model-list--dialog .studio-model-card__thumb-img {
+  transform: scale(1.35);
+  transform-origin: center center;
 }
 
 .studio-model-list--dialog .studio-model-card__name {
@@ -1404,23 +1409,32 @@
 
 .min-w-0 { min-width: 0; }
 
-.studio-model-card__thumb {
+/* 缩略图外框：圆角与裁切放外层，里面的图才能放大而不溢出卡片 */
+.studio-model-card__thumb-box {
+  display: block;
   width: 84px;
   height: 84px;
   flex-shrink: 0;
   border-radius: 14px;
+  overflow: hidden;
+  background: #f3ebe0;
+}
+
+.studio-model-card__thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
   background: linear-gradient(145deg, #e8d4b8, #c9a87c);
   box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.4);
-  object-fit: cover;
 }
 
 .studio-model-card__thumb-img {
-  width: 84px;
-  height: 84px;
-  flex-shrink: 0;
-  border-radius: 14px;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  background: #f3ebe0;
+  object-position: center;
 }
 
 .studio-model-card__name {
