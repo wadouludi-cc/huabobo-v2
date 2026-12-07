@@ -1124,8 +1124,47 @@
 }
 
 .studio-model-list--dialog {
-  height: min(52vh, 420px);
-  padding: 4px 2px 8px 0;
+  /* 分类详情：一行两个大图，图片在上、名称在下 */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 14px;
+  /* 大图卡片更高：按内容自适应，超过两行左右再滚，弹窗不会整体超屏 */
+  height: auto;
+  max-height: min(calc(100vh - 260px), 600px);
+  padding: 4px 6px 10px 0;
+}
+
+.studio-model-list--dialog .studio-model-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+}
+
+.studio-model-list--dialog .studio-model-card__thumb,
+.studio-model-list--dialog .studio-model-card__thumb-img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+}
+
+.studio-model-list--dialog .studio-model-card__name {
+  font-size: 0.9rem;
+  text-align: center;
+  line-height: 1.3;
+}
+
+/* 说明文字压成一行，保证一行两张的卡片高度齐整 */
+.studio-model-list--dialog .studio-model-card__desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 3px;
+  text-align: center;
 }
 
 .studio-category-card {
@@ -1551,7 +1590,7 @@
 }
 
 .studio-dialog__panel--library {
-  max-width: 480px;
+  max-width: 560px;
 }
 
 .studio-dialog__panel--library .studio-dialog__head {
