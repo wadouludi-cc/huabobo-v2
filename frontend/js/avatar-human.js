@@ -31,7 +31,8 @@ const UP = new THREE.Vector3(0, 1, 0);
  */
 const FRAMINGS = {
   card: { top: 1.90, bottom: 0.52 },
-  full: { top: 1.94, bottom: -0.10 }
+  // 全屏脚下要留出底部地面色带的高度，脚不能压到色带上
+  full: { top: 1.96, bottom: -0.22 }
 };
 /** 取景最小可视宽度（米），窄面板时不至于把人裁掉手臂 */
 const FRAME_MIN_WIDTH = 0.92;
