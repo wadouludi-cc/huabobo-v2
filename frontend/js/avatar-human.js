@@ -25,9 +25,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const DEG = Math.PI / 180;
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** 取景：胯部到头顶上方留白，挥手时指尖（最高 1.68m）也不会被裁掉 */
-const FRAME_TOP = 1.90;
-const FRAME_BOTTOM = 0.52;
+/**
+ * 取景：面板小图只取胯部到头顶（挥手时指尖最高 1.68m 也不会被裁掉）；
+ * 全屏时改成从头到脚，数字人整个人站在画面中间。
+ */
+const FRAMINGS = {
+  card: { top: 1.90, bottom: 0.52 },
+  full: { top: 1.94, bottom: -0.10 }
+};
 /** 取景最小可视宽度（米），窄面板时不至于把人裁掉手臂 */
 const FRAME_MIN_WIDTH = 0.92;
 
@@ -379,7 +384,8 @@ export function createHumanAvatar(options) {
     clearGestures: clearGestures,
     setPaused: setPaused,
     dispose: dispose,
-    resize: resize
+    resize: resize,
+    setFraming: setFraming
   };
 
   if (!canvas || !modelUrl) {
@@ -389,6 +395,7 @@ export function createHumanAvatar(options) {
     api.setPaused = function () {};
     api.dispose = function () {};
     api.resize = function () {};
+    api.setFraming = function () {};
     api.ready = Promise.resolve(false);
     return api;
   }
@@ -408,6 +415,8 @@ export function createHumanAvatar(options) {
   let wantState = 'idle';
   let sizedW = 0;
   let sizedH = 0;
+  let frameTop = FRAMINGS.card.top;
+  let frameBottom = FRAMINGS.card.bottom;
   const gestures = [];
 
   const target = useStatePose();
@@ -458,8 +467,8 @@ export function createHumanAvatar(options) {
   }
 
   function frameCamera() {
-    const vExtent = FRAME_TOP - FRAME_BOTTOM;
-    const centerY = (FRAME_TOP + FRAME_BOTTOM) / 2;
+    const vExtent = frameTop - frameBottom;
+    const centerY = (frameTop + frameBottom) / 2;
     const halfFov = (camera.fov * DEG) / 2;
     const distV = vExtent / 2 / Math.tan(halfFov);
     const visibleWidth = vExtent * camera.aspect;
@@ -469,6 +478,18 @@ export function createHumanAvatar(options) {
     const dist = Math.max(distV, distH);
     camera.position.set(0, centerY + 0.10, dist);
     camera.lookAt(0, centerY + 0.02, 0);
+  }
+
+  /** 切换取景：card（面板小图，胯部以上）/ full（全屏，从头到脚） */
+  function setFraming(name) {
+    const def = FRAMINGS[name] || FRAMINGS.card;
+    if (def.top === frameTop && def.bottom === frameBottom) return;
+    frameTop = def.top;
+    frameBottom = def.bottom;
+    // 尺寸没变时也强制重算一次相机，否则要等到下一次真实 resize
+    sizedW = 0;
+    sizedH = 0;
+    resize();
   }
 
   /** 不同 GLB 的身高/单位/原点不一致：统一缩放到 1.8m，脚底落地，水平居中 */

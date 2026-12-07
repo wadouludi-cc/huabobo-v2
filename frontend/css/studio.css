@@ -2205,3 +2205,338 @@
     display: none;
   }
 }
+
+/* ============================================================
+   数字人全屏舞台
+   左侧数字人卡片右上角的“放大”图标 → 整块数字人（画布 + 气泡 + 按钮）
+   搬进 #studio-human-fs 全屏层：背景铺满，全身居中站立，
+   脚下面是交互按钮，右上角同一个图标点一下就还原。
+   ============================================================ */
+
+/* 面板右上角的全屏入口（全屏后原地变成“还原”入口） */
+.studio-human__fs-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #4a5063;
+  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(30, 77, 107, 0.16);
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgba(20, 24, 36, 0.1);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.studio-human__fs-btn:hover {
+  color: var(--primary, #c41e3a);
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.studio-human__fs-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* 没有可用数字人时不给全屏入口，进去也是空画面 */
+.studio-human.is-empty .studio-human__fs-btn {
+  display: none !important;
+}
+
+/* 「点评数字版 / 真实实物」两个按钮各带一句提示，全屏时才能养成左右两列 */
+.studio-human__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* —— 全屏层 —— */
+.studio-human-fs {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(72% 46% at 50% 0%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, #f8f3ea 0%, #f2ebdf 56%, #e5dac7 100%);
+}
+
+.studio-human-fs[hidden] {
+  display: none !important;
+}
+
+.studio-human-fs__stage {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 搬进来的整块：上面画布占满剩余高度，底部留出按钮带 → 按钮正好在脚下方 */
+.studio-human-fs .studio-human-section {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  padding: 0 0 104px;
+  overflow: visible;
+}
+
+.studio-human-fs .studio-human {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 脚下一圈投影，人像才像站在台上而不是浮着 */
+.studio-human-fs .studio-human::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 0;
+  width: min(44vw, 560px);
+  height: 60px;
+  transform: translateX(-50%);
+  background: radial-gradient(50% 52% at 50% 50%, rgba(86, 68, 46, 0.22), rgba(86, 68, 46, 0) 72%);
+  pointer-events: none;
+}
+
+.studio-human-fs .studio-human__img {
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.studio-human-fs .studio-human__badge {
+  top: 18px;
+  left: 20px;
+  bottom: auto;
+  padding: 5px 12px;
+  font-size: 0.72rem;
+}
+
+.studio-human-fs .studio-human__fs-btn {
+  top: 16px;
+  right: 18px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 20px rgba(20, 24, 36, 0.14);
+}
+
+.studio-human-fs .studio-human__fs-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* 说话气泡：浮在数字人旁边，不占脚下面按钮的位置 */
+.studio-human-fs .studio-human__speech {
+  position: absolute;
+  left: clamp(20px, 5vw, 88px);
+  top: 46%;
+  z-index: 2;
+  width: min(340px, 27vw);
+  max-height: min(52vh, 420px);
+  margin: 0;
+  padding: 16px 18px;
+  font-size: 0.86rem;
+  line-height: 1.7;
+  border-radius: 16px;
+  box-shadow: 0 14px 40px rgba(20, 24, 36, 0.14);
+  transform: translateY(-50%);
+}
+
+/* 交互按钮：脚下一排，左「点评数字版」右「点评真实实物」 */
+.studio-human-fs .studio-human__actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 8px 20px 20px;
+}
+
+.studio-human-fs .studio-human__actions > .studio-btn,
+.studio-human-fs .studio-human__choice {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.studio-human-fs .studio-human__actions .studio-btn {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 0.86rem;
+  border-radius: 12px;
+  white-space: normal;
+}
+
+.studio-human-fs .studio-human__actions .studio-human__hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* 点评数字版时浮出来的案板截图 */
+.studio-human-fs__shot {
+  position: absolute;
+  right: clamp(20px, 5vw, 88px);
+  top: 46%;
+  z-index: 3;
+  width: min(300px, 24vw);
+  margin: 0;
+  padding: 8px 8px 10px;
+  background: #fffaf3;
+  border: 1px solid rgba(196, 30, 58, 0.16);
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(20, 24, 36, 0.2);
+  transform: translateY(-50%) rotate(1.2deg);
+  animation: studio-fs-shot-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.studio-human-fs__shot[hidden] {
+  display: none !important;
+}
+
+.studio-human-fs__shot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 11px;
+  background: #f3ebe0;
+}
+
+.studio-human-fs__shot figcaption {
+  margin-top: 7px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: center;
+  color: #7a6a58;
+}
+
+@keyframes studio-fs-shot-in {
+  from {
+    opacity: 0;
+    transform: translateY(-46%) scale(0.92) rotate(-1.5deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scale(1) rotate(1.2deg);
+  }
+}
+
+/* 全屏时实物摄像头 / 定格照也要盖在最上面，别被数字人挡在后面 */
+.studio-app.is-human-fs .studio-real-cam {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+}
+
+.studio-app.is-human-fs .studio-real-freeze {
+  position: fixed;
+  z-index: 94;
+}
+
+.studio-app.is-human-fs .studio-real-freeze.is-settled {
+  inset: auto;
+  top: 46%;
+  right: clamp(20px, 5vw, 88px);
+  left: auto;
+  bottom: auto;
+  width: min(300px, 24vw);
+  max-height: 62vh;
+  border: 6px solid #fffaf3;
+  border-radius: 16px;
+  transform: translateY(-50%);
+}
+
+/* 窄屏：气泡和按钮走正常流，数字人依旧是全身居中 */
+@media (max-width: 900px) {
+  .studio-human-fs .studio-human__speech {
+    position: static;
+    width: auto;
+    max-height: 30vh;
+    margin: 6px 14px 0;
+    padding: 12px 14px;
+    font-size: 0.78rem;
+    transform: none;
+    box-shadow: 0 8px 22px rgba(20, 24, 36, 0.1);
+  }
+
+  .studio-human-fs .studio-human__actions {
+    gap: 10px;
+    padding: 10px 12px 16px;
+  }
+
+  .studio-human-fs .studio-human__actions .studio-btn {
+    padding: 11px 10px;
+    gap: 4px;
+    font-size: 0.76rem;
+    line-height: 1.25;
+  }
+
+  .studio-human-fs .studio-human__actions .studio-human__hint {
+    display: none;
+  }
+
+  .studio-human-fs .studio-human__badge {
+    top: 12px;
+    left: 12px;
+    padding: 3px 9px;
+    font-size: 0.6rem;
+  }
+
+  .studio-human-fs .studio-human__fs-btn {
+    top: 10px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .studio-human-fs__shot {
+    top: 56px;
+    right: 12px;
+    width: 30vw;
+    max-width: 140px;
+    transform: rotate(1.2deg);
+    animation: none;
+  }
+
+  .studio-app.is-human-fs .studio-real-freeze.is-settled {
+    top: 56px;
+    right: 12px;
+    width: 30vw;
+    max-width: 140px;
+    transform: none;
+  }
+}

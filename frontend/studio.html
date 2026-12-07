@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>面塑 DIY 工作台 — 指间塑</title>
   <link rel="stylesheet" href="css/style.css?v=20261129">
-  <link rel="stylesheet" href="css/studio.css?v=20261205f">
+  <link rel="stylesheet" href="css/studio.css?v=20261207a">
 </head>
 <body class="studio-page">
 
@@ -174,6 +174,16 @@
             <span>数字人加载中…</span>
           </div>
           <div class="studio-human__badge">AI 非遗数字人</div>
+          <button
+            type="button"
+            id="btn-human-fs"
+            class="studio-human__fs-btn"
+            aria-label="全屏查看数字人"
+            aria-pressed="false"
+            title="全屏查看数字人"
+          >
+            <i data-lucide="maximize-2"></i>
+          </button>
         </div>
         <p id="studio-human-speech" class="studio-human__speech" hidden aria-live="polite"></p>
         <div id="human-actions-idle" class="studio-human__actions" hidden>
@@ -182,17 +192,21 @@
             <span>开始数字人交互</span>
           </button>
         </div>
-        <div id="human-actions-choose" class="studio-human__actions" hidden>
-          <button type="button" id="btn-human-digital" class="studio-btn studio-btn--primary studio-btn--block">
-            <i data-lucide="box"></i>
-            <span>点评数字版花饽饽</span>
-          </button>
-          <p class="studio-human__hint">评案板上的 3D 模型：造型、层次、配色</p>
-          <button type="button" id="btn-human-real" class="studio-btn studio-btn--soft studio-btn--block">
-            <i data-lucide="camera"></i>
-            <span>点评真实实物花饽饽</span>
-          </button>
-          <p class="studio-human__hint">打开摄像头实拍真饽饽，识别纹样后再点评</p>
+        <div id="human-actions-choose" class="studio-human__actions studio-human__actions--choose" hidden>
+          <div class="studio-human__choice">
+            <button type="button" id="btn-human-digital" class="studio-btn studio-btn--primary studio-btn--block">
+              <i data-lucide="box"></i>
+              <span>点评数字版花饽饽</span>
+            </button>
+            <p class="studio-human__hint">评案板上的 3D 模型：造型、层次、配色</p>
+          </div>
+          <div class="studio-human__choice">
+            <button type="button" id="btn-human-real" class="studio-btn studio-btn--soft studio-btn--block">
+              <i data-lucide="camera"></i>
+              <span>点评真实实物花饽饽</span>
+            </button>
+            <p class="studio-human__hint">打开摄像头实拍真饽饽，识别纹样后再点评</p>
+          </div>
         </div>
         <div id="human-actions-wrapup" class="studio-human__actions" hidden>
           <button type="button" id="btn-human-continue" class="studio-btn studio-btn--primary studio-btn--block">
@@ -260,6 +274,15 @@
       <span id="studio-status">就绪</span>
       <span id="studio-hint-status">从右侧拖模型到案板</span>
     </footer>
+  </div>
+
+  <!-- 数字人全屏舞台：打开时把左侧「数字人」整块（画布 + 气泡 + 按钮）搬进来，关闭再搬回去 -->
+  <div id="studio-human-fs" class="studio-human-fs" hidden aria-hidden="true">
+    <div id="studio-human-fs-stage" class="studio-human-fs__stage"></div>
+    <figure id="studio-human-fs-shot" class="studio-human-fs__shot" hidden>
+      <img id="studio-human-fs-shot-img" alt="案板上的数字版花饽饽截图">
+      <figcaption>案板上的数字版花饽饽</figcaption>
+    </figure>
   </div>
 
   <div id="studio-library-dialog" class="studio-dialog" aria-hidden="true">
@@ -385,7 +408,7 @@
       function loadStudio() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'js/studio.js?v=20261205h';
+        s.src = 'js/studio.js?v=20261207a';
         document.body.appendChild(s);
       }
       loadStudio();

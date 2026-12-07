@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
-import { createHumanAvatar } from './avatar-human.js?v=20261120e';
+import { createHumanAvatar } from './avatar-human.js?v=20261207a';
 
 function canRunStudio() {
   if (typeof Api !== 'undefined' && !Api.isLoggedIn()) {
@@ -118,6 +118,12 @@ const exportMenu = document.getElementById('export-menu');
 const topActions = document.getElementById('studio-top-actions');
 const humanSpeechEl = document.getElementById('studio-human-speech');
 const humanFigureEl = document.getElementById('studio-human') || document.querySelector('.studio-human');
+const humanSectionEl = document.querySelector('.studio-human-section');
+const humanFsEl = document.getElementById('studio-human-fs');
+const humanFsStage = document.getElementById('studio-human-fs-stage');
+const humanFsBtn = document.getElementById('btn-human-fs');
+const humanFsShotEl = document.getElementById('studio-human-fs-shot');
+const humanFsShotImg = document.getElementById('studio-human-fs-shot-img');
 const humanCanvasEl = document.getElementById('studio-human-canvas');
 const humanPosterEl = document.querySelector('.studio-human__poster');
 const humanEmptyEl = document.getElementById('studio-human-empty');
@@ -132,6 +138,9 @@ const HUMAN_GREETING =
   '哎，你好呀。我是饽饽小匠，胶东花饽饽这边的。老辈揉面讲太极口诀，推、揉、翻、收，一口气做下来。你手上这面，力使得匀不匀、气排干净没、筋出来没，我都能帮你瞅瞅。等到塑形，哪儿鼓了、哪儿瘪了，我直说。这饽饽图的是什么口彩，我也能跟你唠。别跟别人捏得一个样，咱们慢慢来，把这门手艺摸热乎。';
 
 let humanPhase = 'idle';
+let humanFullscreen = false;
+/** 全屏前数字人整块所在的父节点与后继节点，还原时原位插回去 */
+let humanSectionHome = null;
 let humanSpeakTimer = 0;
 let humanSpeakStepTimer = 0;
 let humanSpeakToken = 0;
@@ -1759,6 +1768,88 @@ function captureWorkThumbnail() {
   return '';
 }
 
+/** 全屏点评数字版：单独拍一张贴着模型的方图，卡片里才看得清造型与配色 */
+function captureDigitalShot() {
+  if (!renderer || !scene || !camera || !doughGroup || !loadedModels.length) return '';
+  if (arMode) return '';
+  const prevBg = scene.background;
+  const savedCamPos = camera.position.clone();
+  const savedTarget = controls ? controls.target.clone() : null;
+  let dataUrl = '';
+  try {
+    doughGroup.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(doughGroup);
+    if (box.isEmpty()) return '';
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    if (sphere.radius < 1e-4) return '';
+    const dir = camera.position.clone().sub(controls ? controls.target : new THREE.Vector3());
+    if (dir.lengthSq() < 1e-6) dir.set(0.62, 0.5, 1);
+    dir.normalize();
+    const dist = (sphere.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.05;
+    if (controls) controls.target.copy(sphere.center);
+    camera.position.copy(sphere.center).addScaledVector(dir, dist);
+    camera.lookAt(sphere.center);
+    scene.background = new THREE.Color(0xf3ebe0);
+    renderer.setClearColor(0xf3ebe0, 1);
+    renderer.render(scene, camera);
+
+    const src = renderer.domElement;
+    const cw = src.width;
+    const ch = src.height;
+    if (cw < 2 || ch < 2) return '';
+    // 量出模型包围盒投影到画面上的像素范围，按它裁一张方图
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const p = new THREE.Vector3(
+        i & 1 ? box.max.x : box.min.x,
+        i & 2 ? box.max.y : box.min.y,
+        i & 4 ? box.max.z : box.min.z
+      ).project(camera);
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+    const pxMinX = (minX * 0.5 + 0.5) * cw;
+    const pxMaxX = (maxX * 0.5 + 0.5) * cw;
+    const pxMinY = (0.5 - maxY * 0.5) * ch;
+    const pxMaxY = (0.5 - minY * 0.5) * ch;
+    let side = Math.max(pxMaxX - pxMinX, pxMaxY - pxMinY) * 1.32;
+    side = Math.max(24, Math.min(side, Math.min(cw, ch)));
+    const cx = (pxMinX + pxMaxX) / 2;
+    const cy = (pxMinY + pxMaxY) / 2;
+    const sx = Math.max(0, Math.min(cw - side, cx - side / 2));
+    const sy = Math.max(0, Math.min(ch - side, cy - side / 2));
+
+    const out = document.createElement('canvas');
+    out.width = 512;
+    out.height = 512;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#f3ebe0';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.drawImage(src, sx, sy, side, side, 0, 0, 512, 512);
+    dataUrl = out.toDataURL('image/jpeg', 0.88);
+  } catch (e) {
+    console.warn('[studio] 数字版截图失败', e);
+    dataUrl = '';
+  } finally {
+    camera.position.copy(savedCamPos);
+    if (controls && savedTarget) {
+      controls.target.copy(savedTarget);
+      camera.lookAt(savedTarget);
+    }
+    if (prevBg) scene.background = prevBg;
+    else setViewportBackgroundWhite();
+    try {
+      renderer.render(scene, camera);
+    } catch (e) {}
+  }
+  return dataUrl && dataUrl.length > 800 ? dataUrl : '';
+}
+
 function getShareDialogEls() {
   return {
     dialog: document.getElementById('studio-share-dialog'),
@@ -2091,6 +2182,7 @@ async function startAR() {
     stopAR();
     return;
   }
+  if (humanFullscreen) setHumanFullscreen(false);
   if (humanPhase === 'camera') stopRealReviewCamera();
   try {
     arStream = await ZJS.Camera.requestVideoStream({ preferEnvironment: true });
@@ -2160,8 +2252,88 @@ function colorNameFromHex(hex) {
   return '天然染';
 }
 
+/* —— 数字人全屏：整块搬进全屏层，交互流程一点不变 —— */
+
+function hideHumanShot() {
+  if (!humanFsShotEl) return;
+  humanFsShotEl.hidden = true;
+  if (humanFsShotImg) humanFsShotImg.removeAttribute('src');
+}
+
+/** 全屏点评数字版时，把案板上这件 3D 模型拍成一张截图浮在数字人旁边 */
+function showHumanShot(dataUrl) {
+  if (!humanFsShotEl || !humanFsShotImg || !dataUrl) return;
+  humanFsShotImg.src = dataUrl;
+  humanFsShotEl.hidden = false;
+}
+
+function syncHumanFsButton() {
+  if (!humanFsBtn) return;
+  humanFsBtn.innerHTML = humanFullscreen
+    ? '<i data-lucide="minimize-2"></i>'
+    : '<i data-lucide="maximize-2"></i>';
+  humanFsBtn.title = humanFullscreen ? '还原数字人画面' : '全屏查看数字人';
+  humanFsBtn.setAttribute('aria-label', humanFsBtn.title);
+  humanFsBtn.setAttribute('aria-pressed', humanFullscreen ? 'true' : 'false');
+  refreshLucide();
+}
+
+function setHumanFullscreen(on) {
+  if (!humanFsEl || !humanFsStage || !humanSectionEl) return;
+  const want = !!on;
+  if (want === humanFullscreen) return;
+  const app = document.getElementById('studio-app');
+  humanFullscreen = want;
+
+  if (want) {
+    if (arMode) stopAR();
+    // 记住原位，退出时原位插回左侧栏（画布只是换父节点，WebGL 上下文不断）
+    humanSectionHome = {
+      parent: humanSectionEl.parentNode,
+      next: humanSectionEl.nextSibling
+    };
+    humanFsStage.appendChild(humanSectionEl);
+    humanFsEl.hidden = false;
+    humanFsEl.setAttribute('aria-hidden', 'false');
+    // 数字人自己的背景色/背景图铺满全屏，和卡片底色接得上，不会出现横向接缝
+    humanFsEl.style.background = (humanFigureEl && humanFigureEl.style.background) || '';
+    if (app) app.classList.add('is-human-fs');
+    // 侧栏小图只取胯部以上，全屏要整个人站在中间
+    if (humanAvatar && humanAvatar.setFraming) humanAvatar.setFraming('full');
+    syncHumanFsButton();
+    // 搬完等一帧尺寸落定，让渲染器按新宽高重新取景
+    window.requestAnimationFrame(function () {
+      if (!humanFullscreen) return;
+      if (humanAvatar && humanAvatar.resize) humanAvatar.resize();
+      if (humanAvatar && humanAvatar.setFraming) humanAvatar.setFraming('full');
+    });
+    setStatus('数字人已全屏：脚下按钮开始交互，右上角图标可还原');
+    if (hintStatusEl) hintStatusEl.textContent = '全屏数字人模式';
+  } else {
+    hideHumanShot();
+    if (humanSectionHome && humanSectionHome.parent) {
+      humanSectionHome.parent.insertBefore(humanSectionEl, humanSectionHome.next || null);
+      humanSectionHome = null;
+    }
+    humanFsEl.hidden = true;
+    humanFsEl.setAttribute('aria-hidden', 'true');
+    humanFsEl.style.background = '';
+    if (app) app.classList.remove('is-human-fs');
+    if (humanAvatar && humanAvatar.setFraming) humanAvatar.setFraming('card');
+    syncHumanFsButton();
+    window.requestAnimationFrame(function () {
+      if (humanFullscreen) return;
+      if (humanAvatar && humanAvatar.resize) humanAvatar.resize();
+    });
+    setStatus('已还原数字人画面');
+    if (hintStatusEl) hintStatusEl.textContent = '可再次全屏或开始数字人交互';
+  }
+}
+
 function setHumanActions(phase) {
   humanPhase = phase;
+  // 回到待机 / 重新选择时，案板截图收起
+  if (phase === 'idle' || phase === 'choose') hideHumanShot();
   // 点评 / 拍摄开始时，收掉还在进行的打招呼手势，避免和思考动作叠在一起
   if (humanAvatar && (phase === 'reviewing' || phase === 'camera')) humanAvatar.clearGestures();
   if (humanActionsIdle) humanActionsIdle.hidden = !humanAvailable || phase !== 'idle';
@@ -3591,6 +3763,14 @@ async function reviewDigitalWork() {
   clearRealFreeze();
   stopRealReviewCamera();
   setHumanActions('reviewing');
+  // 全屏时把案板上的数字版花饽饽拍成一张截图，浮在数字人旁边对着点评
+  if (humanFullscreen) {
+    const shot = loadedModels.length
+      ? captureDigitalShot() || captureWorkThumbnail()
+      : '';
+    if (shot) showHumanShot(shot);
+    else hideHumanShot();
+  }
   const localText = buildHumanReview();
   setStatus(loadedModels.length ? '正在点评数字版花饽饽（3D 模型）…' : '案板为空，已给出提示');
   if (hintStatusEl) hintStatusEl.textContent = '数字版：点评案板上的 3D 模型';
@@ -3620,6 +3800,7 @@ async function reviewDigitalWork() {
 async function startRealReviewCamera() {
   if (realReviewBusy) return;
   clearRealFreeze();
+  hideHumanShot();
   setHumanActions('camera');
   if (arMode) stopAR();
   if (!window.ZJS || !ZJS.Camera) {
@@ -3844,6 +4025,23 @@ function setupHumanInteraction() {
   const realEndBtn = document.getElementById('btn-human-real-end');
   const confirmCam = document.getElementById('btn-real-cam-confirm');
   const cancelCam = document.getElementById('btn-real-cam-cancel');
+  if (humanFsBtn) {
+    humanFsBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setHumanFullscreen(!humanFullscreen);
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !humanFullscreen) return;
+    // 摄像头开着时先退摄像头，再按一次才退出全屏
+    if (humanPhase === 'camera') {
+      e.preventDefault();
+      cancelRealReviewCamera();
+      return;
+    }
+    e.preventDefault();
+    setHumanFullscreen(false);
+  });
   if (startBtn) startBtn.addEventListener('click', startHumanSession);
   if (digitalBtn) digitalBtn.addEventListener('click', reviewDigitalWork);
   // 案板下方的快捷入口：和数字人那块「点评数字版花饽饽」是同一个动作
