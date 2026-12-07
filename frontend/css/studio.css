@@ -242,6 +242,25 @@
   background: rgba(16, 185, 129, 0.18);
 }
 
+/* 绿色实心按钮：图标和文字都用白色，不再走描边 */
+.studio-btn--green {
+  color: #fff;
+  background: linear-gradient(165deg, #17a673, #0d7a53);
+  border-color: transparent;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+}
+
+.studio-btn--green:hover {
+  color: #fff;
+  background: linear-gradient(165deg, #19b47d, #0e8a5e);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.38);
+}
+
+.studio-btn--green svg {
+  color: #fff;
+}
+
 .studio-btn--accent {
   color: #fff;
   background: linear-gradient(165deg, var(--accent, #1e4d6b), #163a52);
@@ -2454,13 +2473,13 @@
   left: clamp(20px, 5vw, 88px);
   top: 46%;
   z-index: 2;
-  width: min(340px, 27vw);
-  max-height: min(52vh, 420px);
+  width: min(470px, 35vw);
+  max-height: min(58vh, 540px);
   margin: 0;
-  padding: 16px 18px;
-  font-size: 0.86rem;
-  line-height: 1.7;
-  border-radius: 16px;
+  padding: 22px 24px;
+  font-size: 1.02rem;
+  line-height: 1.78;
+  border-radius: 18px;
   box-shadow: 0 14px 40px rgba(20, 24, 36, 0.14);
   transform: translateY(-50%);
 }
@@ -2501,9 +2520,11 @@
 
 .studio-human-fs .studio-human__actions .studio-human__hint {
   margin: 0;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   line-height: 1.45;
   text-align: center;
+  /* 全屏层压着照片背景，灰字看不清，统一用白色 */
+  color: rgba(255, 255, 255, 0.92);
 }
 
 /* 点评数字版时浮出来的案板截图 */
@@ -2520,12 +2541,21 @@
   .studio-human-fs.is-has-card .studio-human::after {
     left: calc((131% - var(--fs-shot-w, 600px) - 64px) / 2);
   }
+
+  /* 右侧浮出案板截图时数字人左移，气泡跟着收窄，两者不叠在一起 */
+  .studio-human-fs.is-has-card .studio-human__speech {
+    width: min(360px, 25vw);
+    padding: 18px 20px;
+    font-size: 0.94rem;
+  }
 }
 
 /* 中等宽度：气泡收窄一点，别和让位后的数字人手臂贴上 */
 @media (min-width: 901px) and (max-width: 1199px) {
   .studio-human-fs .studio-human__speech {
-    width: min(300px, 24vw);
+    width: min(400px, 31vw);
+    padding: 18px 20px;
+    font-size: 0.94rem;
   }
 }
 
@@ -2619,8 +2649,8 @@
     width: auto;
     max-height: 30vh;
     margin: 6px 14px 0;
-    padding: 12px 14px;
-    font-size: 0.78rem;
+    padding: 14px 16px;
+    font-size: 0.9rem;
     transform: none;
     box-shadow: 0 8px 22px rgba(20, 24, 36, 0.1);
   }
