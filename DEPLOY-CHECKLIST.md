@@ -1,71 +1,67 @@
-# 新服务器部署清单
+# songqingtian.top 部署步骤
 
-> 目标：在阿里云中国大陆节点新开一台服务器，部署本项目，绑定一个新域名。
+> 域名：**songqingtian.top**（已在阿里云备案）
+> 目标服务器：阿里云 **华北1（青岛）** + Ubuntu 22.04
 >
-> 用法：从上往下做，每完成一步勾掉。带 `⚠️` 的是会卡住后面所有步骤的门槛，先确认再往下走。
+> **做法：一次只做一步。** 每步做完看到「✅ 成功标志」再往下，不要跳。
+> 卡住了就把报错整段贴给我，别自己猜。
+
+## 顺序为什么这样排
+
+先把新站以**空白状态**跑通、HTTPS 验证通过，**最后**才从旧站搬数据。
+好处：旧站 `zhijiansu.top` 全程正常服务，搬数据那一步只影响新域名（本来就没人访问），等于零风险。
 
 ---
 
-## 阶段 0 · 先确认两件事（10 分钟，不做完别买机器）
+# 第 1 步 · 买服务器
 
-### 0.1 新域名备案了吗 ⚠️
+**在哪**：阿里云控制台 → 云服务器 ECS → 创建实例
+**耗时**：10 分钟
 
-中国大陆服务器**必须**满足：域名已备案 + 接入服务商是阿里云 + 服务器在阿里云大陆节点。三者缺一个，80/443 都会被拦。
+| 项目 | 选什么 |
+|---|---|
+| 地域 | **华北 1（青岛）** |
+| 可用区 | 随便，默认 |
+| 实例规格 | **2 核 4G**（`ecs.e-c1m2.large` 或同类）|
+| 镜像 | **Ubuntu 22.04 LTS 64 位** |
+| 系统盘 | **ESSD 云盘 60 GiB** |
+| 带宽计费 | 固定带宽 **5 Mbps**（或「按使用流量」，峰值 100M）|
+| 登录凭证 | **密钥对** → 新建 → 下载 `.pem` 到「下载」文件夹 |
+| 安全组 | 勾「新建安全组」→ 放行 **22、80、443** |
 
-打开 [阿里云 ICP 代备案管理系统](https://beian.aliyun.com) → 备案信息查询，确认新域名在列表里、主体是你的烟台个体户。
+两个必须注意：
 
-- [ ] 在列表里 → 继续往下
-- [ ] 不在列表里 → **停下**，先走备案（7–20 个工作日）。不想等就买**中国香港**节点，但那样绕不过你收到的那封整改通知
-- [ ] 在别家服务商备案 → 需要先在阿里云做「接入备案」，3–5 天
+- **要分配公网 IPv4**，带宽不能填 0
+- 密钥 `.pem` 文件**只给一次**，下载后别删
 
-> 判断口诀：备案跟的是「域名 + 主体 + 服务商」，不是「机器」。换机器不用重新备案，换服务商才要。
-
-### 0.2 旧站的数据要不要搬过来
-
-旧服务器上的 `pgdata`（用户/作品/订单/留言）和 `uploads-data`（图片/模型）只有一份，**GitHub 上没有**。
-
-- [ ] 要搬 → 做完本清单第 1–7 步后，再执行第 8 步
-- [ ] 不搬，新站从空白开始 → 跳过第 8 步
-- [ ] 旧站继续保留，新站是另一个独立的站 → 跳过第 8 步，且第 5 步的 `POSTGRES_PASSWORD` 可以随便设
-
----
-
-## 阶段 1 · 买服务器（10 分钟）
-
-登录阿里云 → 云服务器 ECS → 创建实例：
-
-| 项目 | 选什么 | 为什么 |
-|---|---|---|
-| 地域 | **华北1（青岛）** 或 华北2（北京） | 你在烟台，青岛最近 |
-| 规格 | 2 核 4G（如 `ecs.e-c1m2.large`） | 2G 内存跑三个容器容易 OOM |
-| 镜像 | **Ubuntu 22.04 LTS 64 位** | 别选 CentOS 7（已停维护），别选 Alibaba Cloud Linux（教程少）|
-| 系统盘 | ESSD 60G | 40G 也能用，但模型和图片会长 |
-| 带宽 | 5M 按固定带宽，或「按使用流量」 | GLB 是重资产，3M 以下加载很难受 |
-| 登录凭证 | **密钥对** → 新建 → 下载 `.pem` 到本地 | 别用密码，22 端口开在公网等于挂靶子 |
-| 安全组 | 勾选 22 / 80 / 443 | 默认只开 22，这是第一大坑。漏了 80/443，网站永远打不开 |
-
-- [ ] 实例状态变为「运行中」，记下**公网 IP**
+**✅ 成功标志**：实例列表里状态是「运行中」，记下**公网 IP**（形如 `47.104.x.x`）。
 
 ---
 
-## 阶段 2 · 连上服务器（5 分钟）
+# 第 2 步 · 连上服务器
 
-在 **Mac 终端**执行（不是在这个对话框里）：
+**在哪**：Mac 的「终端」（启动台搜 Terminal）
+**耗时**：5 分钟
 
 ```bash
-chmod 400 ~/Downloads/你下载的密钥.pem
-ssh -i ~/Downloads/你下载的密钥.pem root@你的公网IP
+cd ~/Downloads
+chmod 400 你下载的密钥文件名.pem
+ssh -i ~/Downloads/你下载的密钥文件名.pem root@你的公网IP
 ```
 
-第一次会问 `Are you sure you want to continue connecting?` → 输入 `yes` 回车。
+第一次连接会问 `Are you sure you want to continue connecting (yes/no)?` → 输入 `yes` 回车。
 
-> 连不上就用阿里云控制台的「远程连接」网页终端，效果一样。
+**✅ 成功标志**：提示符变成 `root@iZ8vbxxxxx:~#`，说明你已经在服务器里了。
 
-- [ ] 提示符变成 `root@iZxxxx:~#`，说明进去了
+> 后面所有以 `#` 开头的块，都是**在这个终端里**执行的。
+> 连不上就用阿里云控制台右上角的「远程连接」网页终端，效果一样。
 
 ---
 
-## 阶段 3 · 装 Docker（5 分钟）
+# 第 3 步 · 装 Docker
+
+**在哪**：服务器终端
+**耗时**：5 分钟
 
 ```bash
 curl -fsSL https://get.docker.com | bash -s docker --mirror Aliyun
@@ -73,53 +69,82 @@ systemctl enable --now docker
 docker version && docker compose version
 ```
 
-看到 `Docker Compose version v2.x` 才算成功。**必须是 `docker compose`（空格），不是 `docker-compose`（横线）。**
+**✅ 成功标志**：最后一条会打印两段版本信息，其中必须有
+`Docker Compose version v2.x.x`
 
-- [ ] 两条版本号都打印出来了
+必须是带空格的那个 `docker compose`，不是 `docker-compose`（横线的旧版）。
 
-### 3.1 配镜像加速（不能省）
+---
 
-不配的话 `docker compose up` 会卡在 `Pulling` 几十分钟。
+# 第 4 步 · 配镜像加速（不能省）
 
-去 [阿里云容器镜像服务](https://cr.console.aliyun.com) → 镜像工具 → 镜像加速器，复制你的专属地址（形如 `https://xxxxxx.mirror.aliyuncs.com`），然后：
+**在哪**：先取地址，再回服务器终端
+**耗时**：3 分钟
+
+不配这步，下一步 `up` 会卡在 `Pulling` 十几分钟甚至失败。
+
+1. 浏览器打开 [阿里云容器镜像服务](https://cr.console.aliyun.com) → 左侧「镜像工具」→「镜像加速器」
+2. 复制那个形如 `https://xxxxxx.mirror.aliyuncs.com` 的**专属地址**
+3. 回服务器终端执行（把地址换成你的）：
 
 ```bash
 mkdir -p /etc/docker
 cat > /etc/docker/daemon.json <<'EOF'
 {
-  "registry-mirrors": ["https://把这里换成你的专属地址.mirror.aliyuncs.com"]
+  "registry-mirrors": ["https://这里换成你的专属地址.mirror.aliyuncs.com"]
 }
 EOF
 systemctl restart docker
 docker pull caddy:2-alpine
 ```
 
-- [ ] `caddy:2-alpine` 几秒内开始下载
+**✅ 成功标志**：`caddy:2-alpine` 几秒内开始下载并最终显示 `Status: Downloaded`。
 
 ---
 
-## 阶段 4 · 把代码放到服务器上（5 分钟）
+# 第 5 步 · 把代码拉下来
+
+**在哪**：服务器终端
+**耗时**：5 分钟
 
 ```bash
 apt-get update && apt-get install -y git
 git clone https://github.com/wadouludi-cc/huabobo-v2.git /opt/huabobo-v2
-cd /opt/huabobo-v2 && ls
+cd /opt/huabobo-v2 && ls && git log --oneline -1
 ```
 
-- [ ] 能看到 `docker-compose.yml`、`backend`、`frontend`、`scripts`
-- [ ] `git log --oneline -1` 有输出（说明 `.git` 在）
+⚠️ **绝不要从 GitHub 网页下载 zip**。zip 里没有 `.git` 目录，而发布脚本 `scripts/deploy-server.sh` 要执行 `git fetch` / `git reset --hard`，少了它第一次发布就会失败回滚。
 
-> ⚠️ **不要从 GitHub 网页下载 zip**。zip 里没有 `.git`，而 `scripts/deploy-server.sh` 里的 `git fetch` / `git reset --hard` 依赖它，第一次自动发布就会失败回滚。
->
-> 如果 `git clone` 卡住或超时（国内拉 GitHub 常见），改用加速地址：
-> ```bash
-> git clone https://ghfast.top/https://github.com/wadouludi-cc/huabobo-v2.git /opt/huabobo-v2
-> cd /opt/huabobo-v2 && git remote set-url origin https://github.com/wadouludi-cc/huabobo-v2.git
-> ```
+如果 `clone` 卡住超过 2 分钟（国内拉 GitHub 常见），改用加速地址：
+
+```bash
+git clone https://ghfast.top/https://github.com/wadouludi-cc/huabobo-v2.git /opt/huabobo-v2
+cd /opt/huabobo-v2
+git remote set-url origin https://github.com/wadouludi-cc/huabobo-v2.git
+```
+
+**✅ 成功标志**：`ls` 能看到 `docker-compose.yml`、`backend`、`frontend`、`scripts`，并且 `git log` 打印出一行提交记录。
 
 ---
 
-## 阶段 5 · 写配置文件（10 分钟）
+# 第 6 步 · 写配置文件
+
+**在哪**：服务器终端
+**耗时**：10 分钟
+
+### 6.1 先看旧站的密码（重要）
+
+```bash
+# 另开一个终端，连到【旧】服务器执行
+cat /opt/huabobo-v2/.env | grep -E "POSTGRES_PASSWORD|JWT_SECRET"
+```
+
+把这两个值抄下来。**为什么必须照抄**：PostgreSQL 的密码是在初始化数据卷那一刻写死在库里的，`.env` 改了密码，后面导入旧数据就连不上；`JWT_SECRET` 沿用则老用户的登录态不会失效。
+
+> 暂时没有旧站或不想搬数据：这两项用下面命令随机生成也行。
+> `openssl rand -base64 24`
+
+### 6.2 编辑配置
 
 ```bash
 cd /opt/huabobo-v2
@@ -127,95 +152,194 @@ cp .env.example .env
 nano .env
 ```
 
-需要改/新增这几行（其余保持注释状态即可）：
+改这 4 行（`#` 开头的注释要去掉才能生效）：
 
 ```ini
-DOMAIN=你的新域名.com
-POSTGRES_PASSWORD=生成的随机密码
-JWT_SECRET=生成的随机长串
+DOMAIN=songqingtian.top
+POSTGRES_PASSWORD=照抄旧站的值
+JWT_SECRET=照抄旧站的值
 SKIP_SEED_OVERWRITE=1
 ```
 
-生成随机密码（回到服务器终端，另开一个窗口执行，或先记下来）：
+保存：`Ctrl+O` → 回车 → `Ctrl+X`
+
+### 6.3 自查
 
 ```bash
-openssl rand -base64 24
+grep -E "^DOMAIN|^POSTGRES_PASSWORD|^JWT_SECRET|^SKIP_SEED" .env
 ```
 
-**逐项说明**
+**✅ 成功标志**：输出 4 行，第一行是 `DOMAIN=songqingtian.top`（**不带 `https://`，不带 `www`**）。
 
-| 配置 | 填什么 | 注意 |
-|---|---|---|
-| `DOMAIN` | 新域名，**不带 `https://`**，不带 `www` | 决定 HTTPS 证书和 CORS 白名单，写错后台登录会报 `Failed to fetch` |
-| `POSTGRES_PASSWORD` | 随机强密码 | **要搬数据的话，必须和旧服务器 `.env` 里的一字不差**，否则导进去的库连不上 |
-| `JWT_SECRET` | 随机长字符串 | 换了所有用户要重新登录。全新站随便设；搬数据想保住登录态就沿用旧值 |
-| `SKIP_SEED_OVERWRITE` | `1` | 防止发布时覆盖你在后台改过的新闻/艺人 |
-| `OPENAI_API_KEY` 等 | 旧站 `.env` 里有就照抄 | 不填也能跑，数字人语音会降级成浏览器发音 |
-
-保存退出：`Ctrl+O` → 回车 → `Ctrl+X`。
-
-- [ ] `.env` 里 4 项都填了，`DOMAIN` 没有带 `https://`
+> 这个值决定 HTTPS 证书和后台登录的 CORS 白名单，写错了后台会报 `Failed to fetch`。
 
 ---
 
-## 阶段 6 · 启动（10–15 分钟，第一次要拉镜像）
+# 第 7 步 · 启动
+
+**在哪**：服务器终端
+**耗时**：10–15 分钟（第一次要拉镜像 + 编译后端）
 
 ```bash
 cd /opt/huabobo-v2
 docker compose up -d --build
 ```
 
-第一次会拉 3 个镜像并构建后端，5–15 分钟正常。
+等它跑完，然后：
 
 ```bash
 docker compose ps
 ```
 
-- [ ] 三个容器（postgres / backend / web）都是 `Up` 或 `Up (healthy)`
+**✅ 成功标志**：三个服务 `postgres`、`backend`、`web` 的 STATUS 都是 `Up` 或 `Up (healthy)`。
+
+再看日志确认后端没报错：
 
 ```bash
 docker compose logs -f backend
 ```
 
-- [ ] 日志里没有红色报错，出现监听 3000 的字样。按 `Ctrl+C` 退出日志（不会停服务）
+看到监听 3000 的信息后，按 `Ctrl+C` 退出（只退日志，不会停服务）。
 
-> 此时 Caddy 会尝试申请证书但失败，因为域名还没解析过来 —— **这是正常的，它会自动重试**，等第 7 步做完就自己好了。
+> 此时 `web` 可能反复重启、日志里有证书申请失败的报错 —— **这是正常的**，因为域名还没指过来。下一步做完它自己就好了。
 
 ---
 
-## 阶段 7 · 把域名指过来（5 分钟 + 等待生效）
+# 第 8 步 · 把域名解析过来
 
-阿里云 → 域名控制台 → 找到新域名 → 解析设置 → 添加记录：
+**在哪**：阿里云域名控制台
+**耗时**：5 分钟 + 等 10 分钟生效
+
+阿里云 → 域名 → 找到 `songqingtian.top` → **解析设置** → 添加记录：
 
 | 记录类型 | 主机记录 | 记录值 | TTL |
 |---|---|---|---|
-| A | `@` | 你的公网 IP | 600 |
-| A | `www` | 你的公网 IP | 600 |
+| A | `@` | 第 1 步记下的公网 IP | 600 |
+| A | `www` | 同一个 IP | 600 |
 
-> 域名如果不在阿里云注册，去对应注册商改，逻辑一样。
+**✅ 成功标志**：等 10 分钟，在 Mac 终端执行
 
-- [ ] 两条记录都添加了
-- [ ] 等 10 分钟，本地 Mac 上执行 `ping 你的新域名`，返回的 IP 是新服务器
+```bash
+ping songqingtian.top
+```
+
+返回的 IP 是新服务器的 IP。
 
 ---
 
-## 阶段 8 · 搬数据（仅当旧站要搬，15–30 分钟停机）
+# 第 9 步 · 验证 HTTPS
 
-⚠️ 做完这步之前，**不要**在旧服务器上执行 `docker compose down -v`。`-v` 会删卷，数据就真没了。
-
-### 8.1 旧服务器上导出
+**在哪**：Mac 终端 + 浏览器
+**耗时**：5 分钟
 
 ```bash
-cd /opt/huabobo-v2          # 旧机器的项目目录，按实际路径改
-docker compose stop backend web
+curl https://songqingtian.top/api/health
+```
 
+**✅ 成功标志**：返回 `{"ok":true,"db":"connected",...}`
+
+如果报 `SSL certificate problem` 或连接失败，回服务器执行：
+
+```bash
+docker compose logs --tail=50 web
+```
+
+看到 `certificate obtained successfully` 就说明只是还没到时间，再等 2 分钟重试。
+
+浏览器逐项确认：
+
+- [ ] `https://songqingtian.top` 能打开，地址栏有**小锁**
+- [ ] 图片正常显示（不是一排裂图）
+- [ ] `https://songqingtian.top/admin/` 能打开登录页
+
+---
+
+# 第 10 步 · 登录后台并改密码
+
+**在哪**：浏览器
+**耗时**：2 分钟
+
+打开 `https://songqingtian.top/admin/`，用初始账号登录：
+
+| 账号 | 密码 |
+|---|---|
+| `admin` | `zhijiansu@admin` |
+
+**第一件事就是改密码**，在后台「用户」里改。
+
+> 如果搬了旧数据，密码是旧站改过的那个，不是这个默认值。
+
+**✅ 成功标志**：能用新密码重新登录，后台左侧菜单都能点开。
+
+**到这里，新站已经完整上线了。** 后面的都是可选收尾。
+
+---
+
+# 第 11 步 · 备案复查
+
+**在哪**：浏览器
+**耗时**：5 分钟
+
+打开 [阿里云 ICP 代备案管理系统](https://beian.aliyun.com) → 找到「接入准确性核查」→ 选 `songqingtian.top` → **申请复查**。
+
+**✅ 成功标志**：提交成功，状态变成「已申请」或「核查中」。
+
+> 如果提示「未关联云服务实例」，在「变更备案」里把新买的这台 ECS 加进去再提交。
+
+**另外**：之前那封整改通知针对的是 `zhijiansu.top`。等新站稳定后，如果你不打算再用这个旧域名，去备案系统「变更备案」把该域名删掉 —— 这样整改也一并解决了。
+
+> ⚠️ **不要点「注销备案」**。注销会把该网站下所有域名一起注销且不可恢复。删除单个域名或取消接入都还有退路，注销没有。
+
+---
+
+# 第 12 步 · 配 GitHub 自动发布（可选）
+
+不做也能用，更新代码时手动跑 `bash scripts/deploy-server.sh` 就行。
+
+**在哪**：服务器终端 + GitHub 网页
+**耗时**：10 分钟
+
+### 12.1 生成部署密钥
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/huabobo-deploy -N "" -C "github-deploy"
+cat ~/.ssh/huabobo-deploy.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+cat ~/.ssh/huabobo-deploy
+```
+
+最后一条会打印私钥全文，**从 `-----BEGIN` 到 `-----END` 一行都不能少**，全部复制。
+
+### 12.2 填到 GitHub
+
+仓库 → Settings → Environments → `production` → Environment secrets：
+
+| Secret | 值 |
+|---|---|
+| `SSH_HOST` | 新服务器公网 IP |
+| `SSH_USER` | `root` |
+| `SSH_KEY` | 上一步打印的私钥全文 |
+| `DEPLOY_DIR` | `/opt/huabobo-v2` |
+| `SSH_PORT` | `22` |
+
+**✅ 成功标志**：随便 push 一个提交，GitHub Actions 里 `CI` 变绿之后 `Deploy` 自动跑一遍并成功。
+
+---
+
+# 支线 · 从旧站搬数据（第 10 步之后做）
+
+> 这一步只影响新域名，旧站照常服务。选个人少的时候做。
+
+### A. 旧服务器上导出
+
+**连到旧服务器**执行：
+
+```bash
+cd /opt/huabobo-v2
 mkdir -p migrate
-TS=$(date +%Y%m%d-%H%M%S)
 
-# 数据库
 docker compose exec -T postgres pg_dump -U mydb --no-owner --no-acl mydb | gzip > migrate/db.sql.gz
 
-# 上传文件（从容器挂载的卷里打包，不依赖容器运行）
 CID=$(docker compose ps -aq backend | head -1)
 VOL=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data/uploads"}}{{.Name}}{{end}}{{end}}' "$CID")
 docker run --rm -v "$VOL":/data -v "$PWD/migrate":/backup alpine tar czf /backup/uploads.tar.gz -C /data uploads
@@ -223,37 +347,32 @@ docker run --rm -v "$VOL":/data -v "$PWD/migrate":/backup alpine tar czf /backup
 ls -lh migrate/
 ```
 
-- [ ] `db.sql.gz` 和 `uploads.tar.gz` 都不为 0 字节
+- [ ] `db.sql.gz` 和 `uploads.tar.gz` 都大于 0
 
-### 8.2 传到新服务器
+> 打包上传文件时不需要停服务，旧站继续对外服务。但导出之后的新数据（新注册、新作品）不会进包里，所以导出完尽快导入。
 
-在**本地 Mac** 上执行（把 IP 换成新的）：
+### B. 传到新服务器
 
-```bash
-scp -i ~/Downloads/你的密钥.pem \
-  root@旧服务器IP:/opt/huabobo-v2/migrate/db.sql.gz \
-  root@旧服务器IP:/opt/huabobo-v2/migrate/uploads.tar.gz \
-  /tmp/
-```
-
-再从本地传到新服务器：
+在 **Mac 终端**执行（新站和旧站的 IP 都要）：
 
 ```bash
-scp -i ~/Downloads/你的密钥.pem /tmp/db.sql.gz /tmp/uploads.tar.gz root@新服务器IP:/opt/huabobo-v2/
+scp -i ~/Downloads/密钥.pem root@旧服务器IP:/opt/huabobo-v2/migrate/db.sql.gz /tmp/
+scp -i ~/Downloads/密钥.pem root@旧服务器IP:/opt/huabobo-v2/migrate/uploads.tar.gz /tmp/
+scp -i ~/Downloads/密钥.pem /tmp/db.sql.gz /tmp/uploads.tar.gz root@新服务器IP:/opt/huabobo-v2/
 ```
 
-> 旧机器已经没有密钥的话，反向操作：先 `scp` 到本地再传。文件大时耐心等。
+### C. 新服务器上导入
 
-### 8.3 新服务器上导入
+**连到新服务器**执行：
 
 ```bash
 cd /opt/huabobo-v2
 docker compose stop backend web
 
-# 清空可能已存在的表（新机如果之前启动过，库里已有种子表）
+# 清掉启动时自动生成的示例数据（表结构会被重建）
 docker compose exec -T postgres psql -U mydb -d mydb -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
 
-# 导入数据库
+# 导入
 gunzip -c db.sql.gz | docker compose exec -T postgres psql -U mydb -d mydb
 
 # 覆盖上传文件
@@ -264,111 +383,45 @@ docker run --rm -v "$VOL":/data -v "$PWD":/backup alpine sh -c 'rm -rf /data/upl
 docker compose up -d
 ```
 
-- [ ] `docker compose ps` 三个容器 Up
-
-### 8.4 旧服务器保持停机
+**✅ 成功标志**：
 
 ```bash
-# 旧服务器上执行，先停掉，别删
+curl https://songqingtian.top/api/health
+```
+
+返回 `{"ok":true,"db":"connected",...}`，并且后台里能看到旧站的新闻、艺人、作品数据。
+
+> 如果报 `password authentication failed`，说明第 6 步的 `POSTGRES_PASSWORD` 和旧站不一致。回旧站 `grep POSTGRES_PASSWORD .env` 抄准，改完 `.env` 后要 `docker compose down -v` 重建数据卷（此时库里只有示例数据，删了不可惜），再重新导入。
+
+### D. 旧站留着观察
+
+```bash
+# 旧服务器上，先停但不删
 cd /opt/huabobo-v2 && docker compose stop
 ```
 
-等新站观察 3–7 天没问题，再 `docker compose down`（**不加 `-v`**），最后才释放机器。
+观察 3–7 天没问题，再 `docker compose down`（**不加 `-v`**），最后才释放机器。
 
 ---
 
-## 阶段 9 · 验证（5 分钟）
-
-本地 Mac 上执行：
-
-```bash
-curl https://你的新域名/api/health
-```
-
-- [ ] 返回 `{"ok":true,"db":"connected",...}`
-
-浏览器逐项过一遍：
-
-- [ ] 首页能打开，图片正常显示，地址栏是小锁（HTTPS 有效）
-- [ ] 打开 `https://你的新域名/admin/`，用 `admin` / `zhijiansu@admin` 能登录（**第一件事是改密码**）
-- [ ] 后台里新闻、艺人、作品的数据在（搬过数据的话）
-- [ ] 前台注册一个测试账号，能发一条留言
-- [ ] 进 DIY 工作台，摄像头能打开（打不开说明 HTTPS 没生效）
-
----
-
-## 阶段 10 · 配 GitHub 自动发布（可选，10 分钟）
-
-不做也能用，每次更新代码在服务器上手动 `bash scripts/deploy-server.sh` 即可。
-
-### 10.1 服务器上生成部署密钥
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/huabobo-deploy -N "" -C "github-deploy"
-cat ~/.ssh/huabobo-deploy.pub >> ~/.ssh/authorized_keys
-chmod 600 ~/.ssh/authorized_keys
-cat ~/.ssh/huabobo-deploy
-```
-
-最后一条会打印私钥全文，**从 `-----BEGIN` 到 `-----END` 一行不落全部复制**。
-
-### 10.2 填 GitHub Secrets
-
-GitHub 仓库 → Settings → Environments → `production` → Environment secrets：
-
-| Secret | 值 |
-|---|---|
-| `SSH_HOST` | 新服务器公网 IP |
-| `SSH_USER` | `root` |
-| `SSH_KEY` | 上一步打印的私钥全文 |
-| `DEPLOY_DIR` | `/opt/huabobo-v2` |
-| `SSH_PORT` | `22`（可选）|
-
-- [ ] 5 个 secret 都填了（`SSH_PORT` 可省）
-- [ ] push 一个提交，Actions 里 `CI` 绿了之后 `Deploy` 自动跑一遍并且成功
-
----
-
-## 阶段 11 · 收尾（10 分钟）
-
-### 11.1 备案复查
-
-回到 [阿里云 ICP 代备案管理系统](https://beian.aliyun.com) → 接入准确性核查 → **申请复查**。
-
-新域名如果也在阿里云备案且已指向新服务器，复查会通过。原来那封整改通知针对的 `zhijiansu.top`，如果它不再使用，去「变更备案」删除该域名，或走「取消接入」。
-
-> ⚠️ 别点「注销备案」。注销会把该网站下所有域名一起注销，且不可恢复。取消接入还能补，注销要重新走全套流程。
-
-### 11.2 旧服务器上的备份先留一份
-
-```bash
-cd /opt/huabobo-v2
-ls -lh backups/ | tail -5
-```
-
-- [ ] 至少有一份最近的 `pg-*.sql.gz`，下载到本地存一份
-
----
-
-## 卡住了先看这里
-
-| 现象 | 原因 | 怎么办 |
-|---|---|---|
-| `docker compose up` 卡在 `Pulling` | 没配镜像加速 | 回阶段 3.1 |
-| `docker compose ps` 里 web 一直 `Restarting` | 证书签不下来 | 域名还没解析过来，或安全组没开 80/443 |
-| 后台登录报 `Failed to fetch` | `DOMAIN` 和实际访问域名不一致 | 改 `.env` 后 `docker compose up -d --build` |
-| 图片不显示 | 同上，CORS 白名单只认 `DOMAIN` | 同上 |
-| `db":"disconnected"` | 数据库密码和卷里的不一致 | 搬数据时 `POSTGRES_PASSWORD` 必须和旧站一致 |
-| 摄像头打不开 | 非 HTTPS 或非 `127.0.0.1` | 浏览器只在这两种情况下给摄像头权限 |
-| `git clone` 超时 | 国内拉 GitHub 慢 | 用阶段 4 里的加速地址 |
-| 更新后上传的图片没了 | 误用了 `down -v` | 卷已删，只能从 `backups/` 和旧机恢复 |
-
----
-
-## 一条命令记住日常维护
+# 日常维护（记住 4 条）
 
 ```bash
 cd /opt/huabobo-v2 && bash scripts/deploy-server.sh   # 更新代码：备份库→刷缓存→重建→健康检查→失败回滚
-docker compose ps                                     # 三个都是 Up 才正常
-docker compose logs -f backend                        # 出问题先看这个
+docker compose ps                                      # 三个都 Up 才正常
+docker compose logs -f backend                         # 出问题先看这个
+docker compose restart backend                          # 重启后端（不重建）
 ```
+
+## 报错对照
+
+| 现象 | 原因 | 怎么办 |
+|---|---|---|
+| `up` 卡在 `Pulling` | 没配镜像加速 | 回第 4 步 |
+| `web` 一直 `Restarting` | 证书签不下来 | 域名没解析过来，或安全组没开 80/443 |
+| 后台登录 `Failed to fetch` | `DOMAIN` 和访问域名不一致 | 改 `.env` 后 `docker compose up -d --build` |
+| 图片全裂 | 同上，CORS 只认 `DOMAIN` | 同上 |
+| `db":"disconnected"` | 数据库密码和卷里的不一致 | 见支线 C 的备注 |
+| 摄像头打不开 | 非 HTTPS | 必须走 `https://songqingtian.top` |
+| `git clone` 超时 | 国内拉 GitHub 慢 | 用第 5 步的加速地址 |
+| 更新后上传的图片没了 | 误用了 `down -v` | 卷已删，只能从 `backups/` 和旧机恢复 |
