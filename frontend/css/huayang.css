@@ -472,95 +472,98 @@ a.huayang-module-tab:hover {
 }
 
 .yantai-map-stage {
-  aspect-ratio: 820 / 720;
-  min-height: 300px;
+  min-height: 0;
 }
 
-#yantai-bun-map {
+#yantai-map {
   width: 100%;
   height: 100%;
   display: block;
   user-select: none;
 }
 
-.yantai-ocean {
-  fill: #fff;
-}
-
-.yantai-land-base {
+/* 黄点 = 一位非遗传承人（坐标与模块①中国地图同一坐标系） */
+.inheritor-dots {
   pointer-events: none;
 }
 
-.yantai-land-fill {
-  fill: #e2eaf2;
-  stroke: #b8c9d8;
-  stroke-width: 0.6;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-
-.yantai-frame {
-  pointer-events: none;
-}
-
-.yantai-frame-stroke {
-  fill: none;
-  stroke: #a8bdd0;
-  stroke-width: 0.8;
-  stroke-linejoin: round;
-  pointer-events: none;
-}
-
-.yantai-district {
+.inheritor-dot-group {
   cursor: pointer;
   outline: none;
+  pointer-events: all;
 }
 
-.district-shape {
-  fill: var(--primary-light);
-  stroke: rgba(196, 30, 58, 0.45);
-  stroke-width: 1.4;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  transition: fill 0.28s ease, stroke 0.28s ease, filter 0.28s ease;
+.inheritor-dot-halo {
+  fill: rgba(255, 255, 255, 0);
+  transition: fill 0.2s ease;
 }
 
-.district-label {
-  font-family: var(--font);
-  font-size: 11px;
-  font-weight: 700;
-  fill: var(--primary-dark);
-  pointer-events: none;
-  paint-order: stroke fill;
-  stroke: var(--surface);
-  stroke-width: 2.5px;
-  stroke-linejoin: round;
-  transition: fill 0.28s ease, stroke 0.28s ease;
+.inheritor-dot-glow {
+  fill: rgba(255, 194, 51, 0.28);
+  transition: fill 0.2s ease, r 0.2s ease;
 }
 
-.yantai-district:hover .district-shape,
-.yantai-district:focus-visible .district-shape {
-  fill: #f5d4da;
-  stroke: var(--primary);
-  filter: brightness(1.06) drop-shadow(0 2px 6px rgba(196, 30, 58, 0.12));
+.inheritor-dot {
+  fill: #ffc233;
+  stroke: #fff;
+  stroke-width: 1.4px;
+  filter: drop-shadow(0 1px 2px rgba(158, 24, 48, 0.35));
+  transition: fill 0.2s ease, stroke 0.2s ease, r 0.2s ease;
 }
 
-.yantai-district:hover .district-label,
-.yantai-district:focus-visible .district-label {
-  fill: var(--primary-dark);
+.inheritor-dot-group:hover .inheritor-dot-glow,
+.inheritor-dot-group:focus-visible .inheritor-dot-glow {
+  fill: rgba(255, 194, 51, 0.48);
 }
 
-.yantai-district.is-active .district-shape {
-  fill: var(--primary);
-  stroke: #9e1830;
-  stroke-width: 1.8;
-  filter: url(#yantai-glow) drop-shadow(0 4px 10px rgba(196, 30, 58, 0.28));
+.inheritor-dot-group:hover .inheritor-dot,
+.inheritor-dot-group:focus-visible .inheritor-dot {
+  fill: #ffb01f;
+  stroke: #fffdf5;
 }
 
-.yantai-district.is-active .district-label {
-  fill: #fff;
-  stroke: rgba(158, 24, 48, 0.45);
-  stroke-width: 1px;
+/* 选中时省份被染成深红，黄点改用白芯深红描边才看得清 */
+.inheritor-dot-group.is-active .inheritor-dot {
+  fill: #fffdf5;
+  stroke: #8c1428;
+  stroke-width: 1.8px;
+}
+
+.inheritor-dot-group.is-active .inheritor-dot-glow {
+  fill: rgba(255, 209, 102, 0.55);
+}
+
+.inheritor-dot-group.is-active .inheritor-dot-ring {
+  opacity: 1;
+}
+
+.inheritor-dot-ring {
+  fill: none;
+  stroke: #ffd166;
+  stroke-width: 1.6px;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot-ring-pulse 1.8s ease-out infinite;
+}
+
+@keyframes dot-ring-pulse {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+.yantai-map-col .map-guide::before {
+  background: #f0b429;
 }
 
 #yantai-guide.is-dismissed {
@@ -574,13 +577,30 @@ a.huayang-module-tab:hover {
 }
 
 .yantai-card-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 420px;
   padding: 32px 24px;
   text-align: center;
   font-size: 0.9rem;
   color: var(--ink-soft);
-  background: var(--surface);
-  border: 1px dashed var(--border);
+  background: linear-gradient(165deg, var(--accent-light) 0%, var(--surface) 100%);
+  border: 2px dashed rgba(196, 30, 58, 0.35);
   border-radius: var(--radius-lg);
+}
+
+.yantai-card-empty__icon {
+  font-size: 1.9rem;
+  line-height: 1;
+}
+
+.yantai-card-empty__hint {
+  font-size: 0.82rem;
+  color: var(--ink-muted, var(--ink-soft));
+  opacity: 0.85;
 }
 
 .yantai-card-empty[hidden] {
@@ -1778,6 +1798,24 @@ a.huayang-module-tab:hover {
   .region-panel-empty {
     min-height: 200px;
   }
+
+  .yantai-card-empty {
+    min-height: 200px;
+  }
+
+  /* 地图在手机上缩得小，黄点放大一点才看得清、点得中 */
+  .inheritor-dot {
+    r: 4.4;
+    stroke-width: 1.8px;
+  }
+
+  .inheritor-dot-glow {
+    r: 6.6;
+  }
+
+  .inheritor-dot-halo {
+    r: 10;
+  }
 }
 
 @media (max-width: 768px) {
@@ -1791,10 +1829,6 @@ a.huayang-module-tab:hover {
 
   .region-label {
     font-size: 13px;
-  }
-
-  .district-label {
-    font-size: 10px;
   }
 
   .timeline-nodes {
@@ -1843,8 +1877,6 @@ a.huayang-module-tab:hover {
   .region-shape,
   .region-label,
   .region-detail-card,
-  .district-shape,
-  .district-label,
   .yantai-inheritor-card,
   .timeline-detail-card,
   .timeline-bun-photo-wrap.is-animating,
