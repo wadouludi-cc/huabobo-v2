@@ -16,170 +16,104 @@
     shandong: '山东'
   };
 
-  /* 每个黄点 = 一位传承人；x / y 为模块①地图坐标系内的点位 */
+  /* 每个黄点 = 一位传承人；x / y 为模块①地图坐标系内的点位
+   *
+   * 现在是空位状态：姓名 / 头衔 / 简介都等真实传承人资料，
+   * 头像按 id 放进 images/inheritor/（见该目录 README.txt）。
+   */
   var PEOPLE = [
-    /* —— 山东 · 烟台各县市区 —— */
+    /* —— 山东（4 个点） —— */
     {
-      id: 'zhifu',
-      area: '芝罘区',
+      id: 'shandong-1',
+      area: '山东',
       province: 'shandong',
       x: 646.9,
       y: 369.2,
-      name: '戚惠雯',
-      title: '胶东花饽饽传承人',
-      bio: '拥有鲁迅美术学院附中专业设计背景的她，从2016年开始，就清醒地认识到，要让这门古老手艺活起来，必须将现代审美注入这古老的「面团」。'
+      name: '待补充传承人 1',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
     {
-      id: 'fushan',
-      area: '福山区',
+      id: 'shandong-2',
+      area: '山东',
       province: 'shandong',
       x: 601.9,
       y: 379.2,
-      name: '赵亚琳',
-      title: '福山面塑 · 区级非遗代表性传承人',
-      bio: '女，1978年4月生，烟台市福山区回里镇东黄山人。现为区级非遗保护项目「福山面塑」代表性传承人，长期从事福山民间面塑技艺的传承与推广，作品多见于婚嫁、年节等礼俗场景，注重福字、寿桃等吉祥造型。'
+      name: '待补充传承人 2',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
     {
-      id: 'laishan',
-      area: '莱山区',
+      id: 'shandong-3',
+      area: '山东',
       province: 'shandong',
       x: 679.9,
       y: 352.2,
-      name: '石广芹',
-      title: '胶东花饽饽习俗代表性传承人',
-      bio: '莱山地区的胶东花饽饽习俗历史悠久，它源于劳动者深厚的生活土壤，是根据本地地域特色、节日和生活习俗从而形成的一种民间艺术，它以面为加工对象，以刀、剪、笔等工具进行创作，是民间托物寄情、祈福平安的生活艺术用品，体现了劳动人民基本的审美观念和精神品质。'
+      name: '待补充传承人 3',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
     {
-      id: 'muping',
-      area: '牟平区',
+      id: 'shandong-4',
+      area: '山东',
       province: 'shandong',
       x: 619.4,
       y: 349.7,
-      name: '【传承人姓名 · 待补充】',
-      title: '胶东花饽饽非遗传承人',
-      bio: '【简介待补充】牟平地处胶东半岛东侧，渔农礼俗并存，花饽饽在祭海、年节、喜庆宴席中应用广泛。'
-    },
-    {
-      id: 'penglai',
-      area: '蓬莱区',
-      province: 'shandong',
-      x: 625.9,
-      y: 381.7,
-      name: '【传承人姓名 · 待补充】',
-      title: '胶东花饽饽非遗传承人',
-      bio: '【简介待补充】蓬莱为历史文化名城，旅游与非遗展示结合，花饽饽常作为特色伴手礼与展演项目。'
-    },
-    {
-      id: 'longkou',
-      area: '龙口市',
-      province: 'shandong',
-      x: 660.9,
-      y: 356.2,
-      name: '张燕',
-      title: '胶东黄县面塑 · 龙口市级非遗代表性传承人',
-      bio: '张燕是龙口市级非物质文化遗产「胶东黄县面塑」代表性传承人，创立「燕子面塑」工坊十余年，致力于传统面塑的创新与教育传承。她曾任南山老年大学、明德中学、培基小学等校面塑指导老师，推动非遗进校园，并创作《盛世中华》《关公》（被山东工艺美术学院收藏）等代表作。近年活跃于冬奥主题创作（如2022年捏制「冰墩墩」）、花饽饽文化推广及面塑公益教学，持续推动黄县面塑从民俗食品向工艺美术转型。'
-    },
-    {
-      id: 'laizhou',
-      area: '莱州市',
-      province: 'shandong',
-      x: 604.9,
-      y: 361.2,
-      name: '孟昭泰',
-      title: '胶东花饽饽习俗（莱州面塑）省级非遗传承人',
-      bio: '1954年4月28日出生于山东莱州，山东省省级乡村工匠名师，「胶东花饽饽习俗」（莱州面塑）省级非遗项目传承人，技艺门类为食品制作，2019年度乡村文化和旅游能人。他开设了山东省首个以面塑为主题的博物馆「昭泰面塑艺术博物馆」。'
-    },
-    {
-      id: 'zhaoyuan',
-      area: '招远市',
-      province: 'shandong',
-      x: 635.9,
-      y: 343.2,
-      name: '王燕',
-      title: '招远面塑技艺传承人',
-      bio: '传承人王燕一直以「传承非遗文化，弘扬指尖艺术」为己任，在继承祖辈江米人技艺的基础上，突破传统竹签技艺，融合绘画和雕塑手法，创新研制了招远面塑技艺。为了让珍贵的手工艺更好地传承和发扬，王燕成立了面塑工作室，并走进中小学课堂，成立学生社团和兴趣小组。至今，广大学员、学生是招远面塑技艺的主要传承群体，分布在全国各地。'
-    },
-    {
-      id: 'qixia',
-      area: '栖霞市',
-      province: 'shandong',
-      x: 629.9,
-      y: 364.2,
-      name: '贾雨萍',
-      title: '胶东花饽饽习俗传承人',
-      bio: '作为胶东花饽饽习俗的传承人，贾雨萍从小时候起就对花饽饽产生浓厚的兴趣，缘起便是小时候过年时看奶奶、妈妈做花饽饽，蒸出来的花饽饽不仅漂亮精致，又十分美味、实用，这对当地人来说，就是年的味道。长大后，贾雨萍对花饽饽的学习热情并未减退，反而愈加向往。一次偶然的机会，从没正式做过花饽饽的贾雨萍接到了第一笔新婚花饽饽订单，她回忆以往见过的饽饽样式，潜心研究，做出一对「龙凤呈祥」花饽饽，生动美观，由此开始了花饽饽制作的生涯路。'
-    },
-    {
-      id: 'laiyang',
-      area: '莱阳市',
-      province: 'shandong',
-      x: 616.4,
-      y: 370.2,
-      name: '【传承人姓名 · 待补充】',
-      title: '胶东花饽饽非遗传承人',
-      bio: '【简介待补充】莱阳梨乡，传承人注重果蔬、花鸟等乡土题材，作品色彩明快、寓意吉祥。'
-    },
-    {
-      id: 'haiyang',
-      area: '海阳市',
-      province: 'shandong',
-      x: 639.4,
-      y: 380.7,
-      name: '【传承人姓名 · 待补充】',
-      title: '胶东花饽饽非遗传承人',
-      bio: '【简介待补充】海阳大秧歌之乡，民俗活动频繁，花饽饽在秧歌庙会、滨海旅游推介中频频亮相。'
+      name: '待补充传承人 4',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
 
-    /* —— 其余五省 —— */
+    /* —— 其余五省（各 1 个点） —— */
     {
-      id: 'gansu',
+      id: 'gansu-1',
       area: '甘肃',
       province: 'gansu',
       x: 401.6,
       y: 332.7,
-      name: '【传承人姓名 · 待补充】',
-      title: '甘肃花饽饽非遗传承人',
-      bio: '【简介待补充】甘肃地处丝路要道，面食文化深厚，花饽饽与节庆礼仪相伴相生，待补充当地传承人介绍。'
+      name: '待补充传承人',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
     {
-      id: 'shaanxi',
+      id: 'shaanxi-1',
       area: '陕西',
       province: 'shaanxi',
       x: 514.1,
       y: 367.1,
-      name: '【传承人姓名 · 待补充】',
-      title: '关中礼馍非遗传承人',
-      bio: '【简介待补充】关中平原素有「面食王国」之称，礼馍、花馍在婚丧嫁娶与岁时节令中承担重要礼仪功能，待补充当地传承人介绍。'
+      name: '待补充传承人',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
     {
-      id: 'shanxi',
+      id: 'shanxi-1',
       area: '山西',
       province: 'shanxi',
       x: 554.6,
       y: 335.9,
-      name: '【传承人姓名 · 待补充】',
-      title: '晋面花馍非遗传承人',
-      bio: '【简介待补充】晋地民间面塑历史悠久，花馍与庙会、婚嫁、祝寿等场景结合，待补充当地传承人介绍。'
+      name: '待补充传承人',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
     {
-      id: 'hebei',
+      id: 'hebei-1',
       area: '河北',
       province: 'hebei',
       x: 616.5,
       y: 335.5,
-      name: '【传承人姓名 · 待补充】',
-      title: '燕赵花馍非遗传承人',
-      bio: '【简介待补充】燕赵大地民俗浓厚，花饽饽与春节、元宵、婚庆等习俗交织，待补充当地传承人介绍。'
+      name: '待补充传承人',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     },
     {
-      id: 'henan',
+      id: 'henan-1',
       area: '河南',
       province: 'henan',
       x: 568.4,
       y: 394.9,
-      name: '【传承人姓名 · 待补充】',
-      title: '中原面花非遗传承人',
-      bio: '【简介待补充】中原地区为华夏文明发祥地，面塑与礼仪文化同源，待补充当地传承人介绍。'
+      name: '待补充传承人',
+      title: '非遗传承人（姓名待补充）',
+      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
     }
   ];
 
@@ -211,8 +145,17 @@
       .replace(/"/g, '&quot;');
   }
 
-  function defaultAvatarPath(id, ext) {
-    return 'images/inheritor/inheritor-' + id + '-1.' + (ext || AVATAR_EXTS[0]);
+  /* 头像候选路径：优先 inheritor-<id>.jpg，其次兼容旧的 inheritor-<id>-1.jpg */
+  function avatarCandidates(person) {
+    var list = [];
+    if (person.avatar) list.push(person.avatar);
+    AVATAR_EXTS.forEach(function (ext) {
+      list.push('images/inheritor/inheritor-' + person.id + '.' + ext);
+    });
+    AVATAR_EXTS.forEach(function (ext) {
+      list.push('images/inheritor/inheritor-' + person.id + '-1.' + ext);
+    });
+    return list;
   }
 
   /* ============ 地图本体：克隆模块①的中国地图 ============ */
@@ -321,9 +264,11 @@
     if (!cardList) return;
     cardList.querySelectorAll('.yantai-inheritor-avatar__img').forEach(function (img) {
       var wrap = img.parentElement;
-      var personId = img.getAttribute('data-person') || '';
-      var extTry = 0;
-      var customSrc = img.getAttribute('src');
+      var person = findPerson(img.getAttribute('data-person') || '');
+      if (!person) return;
+
+      var list = avatarCandidates(person);
+      var idx = 0;
 
       function showPlaceholder() {
         if (!wrap) return;
@@ -337,28 +282,24 @@
         wrap.classList.add('has-photo');
       }
 
-      function tryNextExtension() {
-        if (customSrc && customSrc.indexOf('inheritor-' + personId) === -1) {
+      function tryNext() {
+        idx += 1;
+        if (idx >= list.length) {
           showPlaceholder();
           return;
         }
-        extTry += 1;
-        if (extTry >= AVATAR_EXTS.length) {
-          showPlaceholder();
-          return;
-        }
-        img.src = defaultAvatarPath(personId, AVATAR_EXTS[extTry]);
+        img.src = list[idx];
       }
 
       img.onload = function () {
         if (img.naturalWidth > 0) showPhoto();
-        else tryNextExtension();
+        else tryNext();
       };
-      img.onerror = tryNextExtension;
+      img.onerror = tryNext;
 
       if (img.complete) {
         if (img.naturalWidth > 0) showPhoto();
-        else tryNextExtension();
+        else tryNext();
       }
     });
   }
@@ -367,7 +308,7 @@
     if (!cardList) return;
     cardList.innerHTML = items
       .map(function (person) {
-        var src = person.avatar || defaultAvatarPath(person.id);
+        var src = avatarCandidates(person)[0];
         return (
           '<div class="yantai-inheritor-item">' +
           '<div class="yantai-inheritor-avatar is-awaiting-photo">' +

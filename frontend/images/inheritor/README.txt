@@ -1,27 +1,36 @@
-胶东花饽饽非遗传承人头像（模块②）
-================================
+胶东花饽饽非遗传承人头像（模块② 六省黄点地图）
+================================================
 
-将头像图片放入本目录，按下列文件名放置即可自动显示。
-未上传时显示默认人物图标占位。
+一、命名规则（只有一条）
+把照片放进本目录，文件名 = inheritor-<点位ID>.jpg
+  · 点位 ID 见下方清单，例：山东第 1 个黄点 → inheritor-shandong-1.jpg
+  · 支持 .jpg / .jpeg / .png / .webp（同一点位优先取 .jpg）
+  · 推荐正方形，200×200px 以上，卡片内按 52px 圆角裁切显示
+  · 文件名写错不会报错，只是继续显示默认人物图标
 
-命名规则：inheritor-{区县ID}-{序号}.jpg
-- 区县 ID 与地图 data-district 一致
-- 序号为该区县传承人列表中的顺序，从 1 开始
-- 推荐尺寸：200×200px 或更大正方形，JPG/PNG/WebP 均可（.jpg 为默认扩展名）
+二、当前 9 个黄点（姓名 / 简介均为待填占位）
 
-当前各区县默认文件名（每区 1 位传承人）：
+  点位 ID          省份    头像文件名
+  shandong-1       山东    inheritor-shandong-1.jpg
+  shandong-2       山东    inheritor-shandong-2.jpg
+  shandong-3       山东    inheritor-shandong-3.jpg
+  shandong-4       山东    inheritor-shandong-4.jpg
+  gansu-1          甘肃    inheritor-gansu-1.jpg
+  shaanxi-1        陕西    inheritor-shaanxi-1.jpg
+  shanxi-1         山西    inheritor-shanxi-1.jpg
+  hebei-1          河北    inheritor-hebei-1.jpg
+  henan-1          河南    inheritor-henan-1.jpg
 
-  inheritor-zhifu-1.jpg      芝罘区
-  inheritor-fushan-1.jpg     福山区
-  inheritor-laishan-1.jpg    莱山区
-  inheritor-muping-1.jpg     牟平区
-  inheritor-penglai-1.jpg    蓬莱区
-  inheritor-longkou-1.jpg    龙口市
-  inheritor-laizhou-1.jpg    莱州市
-  inheritor-zhaoyuan-1.jpg   招远市
-  inheritor-qixia-1.jpg      栖霞市
-  inheritor-laiyang-1.jpg    莱阳市
-  inheritor-haiyang-1.jpg    海阳市
+三、文字部分由我生成
+把「点位 ID + 姓名 + 头衔」发给我（例：shandong-1 张燕 省级非遗代表性传承人），
+我会写好简介文案并回填到 js/huayang-yantai.js 的 PEOPLE 数组。
 
-若某区县有第二位传承人，使用 inheritor-zhifu-2.jpg 等。
-也可在 js/huayang-yantai.js 对应条目中设置 avatar: 'images/inheritor/自定义文件名.png'。
+四、增删黄点
+编辑 js/huayang-yantai.js 的 PEOPLE 数组，一条 = 一个黄点：
+  id        同头像文件名里的点位 ID
+  area      卡片标题显示的行政区 / 省份
+  province  归属省份（shandong / gansu / shaanxi / shanxi / hebei / henan）
+  x, y      模块①中国地图 900×780 坐标系内的坐标
+  name / title / bio  卡片文字
+
+旧版按区县命名的 inheritor-<区县ID>-1.jpg 仍然兼容（作为次选路径）。
