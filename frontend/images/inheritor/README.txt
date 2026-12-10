@@ -42,4 +42,6 @@
 优先还是换成正脸单人照（正方形、人脸居中），效果最好。
 
 已放置：inheritor-gansu-1.jpg（陈会平）、inheritor-shaanxi-1.jpg（申红云）、
-inheritor-shanxi-1.jpg（董巧兰）。
+inheritor-shanxi-1.jpg（董巧兰）、inheritor-hebei-1.jpg（侯京政）、
+inheritor-henan-1.jpg（刘玉伟）。
+仍待填：shandong-1 ~ shandong-4（山东 4 位）。
