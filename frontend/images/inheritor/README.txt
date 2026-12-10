@@ -45,5 +45,5 @@
 
 已放置：inheritor-gansu-1.jpg（陈会平）、inheritor-shaanxi-1.jpg（申红云）、
 inheritor-shanxi-1.jpg（董巧兰）、inheritor-hebei-1.jpg（侯京政）、
-inheritor-henan-1.jpg（刘玉伟）、inheritor-shandong-3.jpg（贾雨萍）、inheritor-shandong-2.jpg（王美荣）、inheritor-shandong-1.jpg（李萍）。
-仍待填：shandong-4（山东 1 位）。
+inheritor-henan-1.jpg（刘玉伟）、inheritor-shandong-4.jpg（贾雨萍）、inheritor-shandong-2.jpg（王美荣）、inheritor-shandong-1.jpg（李萍）。
+仍待填：shandong-3（山东 1 位）。
