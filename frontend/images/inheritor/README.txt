@@ -11,10 +11,9 @@
 二、当前 9 个黄点（姓名 / 简介均为待填占位）
 
   点位 ID          省份    头像文件名
-  shandong-1       山东    inheritor-shandong-1.jpg
-  shandong-2       山东    inheritor-shandong-2.jpg
-  shandong-3       山东    inheritor-shandong-3.jpg
-  shandong-4       山东    inheritor-shandong-4.jpg
+  shandong-1       山东·日照   inheritor-shandong-1.jpg
+  shandong-2       山东·菏泽   inheritor-shandong-2.jpg
+  shandong-4       山东·栖霞   inheritor-shandong-4.jpg
   gansu-1          甘肃    inheritor-gansu-1.jpg
   shaanxi-1        陕西    inheritor-shaanxi-1.jpg
   shanxi-1         山西    inheritor-shanxi-1.jpg
@@ -43,7 +42,7 @@
   avatarPos: '28% 26%', avatarZoom: 1.9
 优先还是换成正脸单人照（正方形、人脸居中），效果最好。
 
-已放置：inheritor-gansu-1.jpg（陈会平）、inheritor-shaanxi-1.jpg（申红云）、
-inheritor-shanxi-1.jpg（董巧兰）、inheritor-hebei-1.jpg（侯京政）、
-inheritor-henan-1.jpg（刘玉伟）、inheritor-shandong-4.jpg（贾雨萍）、inheritor-shandong-2.jpg（王美荣）、inheritor-shandong-1.jpg（李萍）。
-仍待填：shandong-3（山东 1 位）。
+当前 8 个点位已全部配好真人资料与头像：
+  shandong-1 李萍（日照）、shandong-2 王美荣（菏泽）、shandong-4 贾雨萍（栖霞）
+  gansu-1 陈会平（临泽）、shaanxi-1 申红云（澄城）、shanxi-1 董巧兰（闻喜）
+  hebei-1 侯京政（雄安容城）、henan-1 刘玉伟（新乡）
