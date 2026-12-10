@@ -34,3 +34,12 @@
   name / title / bio  卡片文字
 
 旧版按区县命名的 inheritor-<区县ID>-1.jpg 仍然兼容（作为次选路径）。
+
+五、照片不是正脸居中怎么办
+卡片头像按 52px 圆形居中裁切，人不在画面中间会裁到别处。
+可在 js/huayang-yantai.js 对应条目加一行 avatarPos，例如：
+  avatarPos: '30% 26%'      /* 水平位置 垂直位置，百分比或 left/top */
+优先还是换成正脸单人照（正方形、人脸居中），效果最好。
+
+已放置：inheritor-gansu-1.jpg（陈会平）、inheritor-shaanxi-1.jpg（申红云）、
+inheritor-shanxi-1.jpg（董巧兰）。
