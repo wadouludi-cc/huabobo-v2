@@ -39,9 +39,11 @@
 卡片头像按 52px 圆形居中裁切，人不在画面中间会裁到别处。
 可在 js/huayang-yantai.js 对应条目加一行 avatarPos，例如：
   avatarPos: '30% 26%'      /* 水平位置 垂直位置，百分比或 left/top */
+人太小还可以加 avatarZoom 放大（非破坏性，不改原图）：
+  avatarPos: '28% 26%', avatarZoom: 1.9
 优先还是换成正脸单人照（正方形、人脸居中），效果最好。
 
 已放置：inheritor-gansu-1.jpg（陈会平）、inheritor-shaanxi-1.jpg（申红云）、
 inheritor-shanxi-1.jpg（董巧兰）、inheritor-hebei-1.jpg（侯京政）、
-inheritor-henan-1.jpg（刘玉伟）、inheritor-shandong-3.jpg（贾雨萍）、inheritor-shandong-2.jpg（王美荣）。
-仍待填：shandong-1、shandong-4（山东 2 位）。
+inheritor-henan-1.jpg（刘玉伟）、inheritor-shandong-3.jpg（贾雨萍）、inheritor-shandong-2.jpg（王美荣）、inheritor-shandong-1.jpg（李萍）。
+仍待填：shandong-4（山东 1 位）。

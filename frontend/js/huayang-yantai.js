@@ -25,13 +25,15 @@
     /* —— 山东（4 个点） —— */
     {
       id: 'shandong-1',
-      area: '山东',
+      area: '山东 · 日照',
       province: 'shandong',
       x: 646.9,
       y: 369.2,
-      name: '待补充传承人 1',
-      title: '非遗传承人（姓名待补充）',
-      bio: '【待补充】提供传承人姓名与头衔后，我来生成这段介绍文案。'
+      name: '李萍',
+      title: '省级非遗「胶东花饽饽习俗」代表性传承人',
+      avatarPos: '28% 26%',
+      avatarZoom: 1.9,
+      bio: '日照人，从业近十年，把花馍从案板做到了短视频——十几万粉丝里还有海外朋友下单。上色全靠火龙果、菠菜、南瓜蒸出的天然果蔬汁；造型上敢玩，醒狮、花束、糖葫芦都做过，蛇年把「醒灵蛇」和「醒狮」揉在一起，哪吒火了就捏个哪吒花馍。第二届山东省花饽饽（花馍）制作技艺大赛上，她凭《仓廪盈五谷 花馍绘振兴》拿下个人一等奖，《五谷丰登》《龙凤呈祥》《南极仙翁》也获省赛优秀作品奖，还上过日照市春晚。如今她常开公益课，把面团递到社区和孩子手里。'
     },
     {
       id: 'shandong-2',
@@ -75,6 +77,7 @@
       y: 332.7,
       name: '陈会平',
       avatarPos: '30% 26%',
+      avatarZoom: 1.7,
       title: '省级非遗「临泽面塑」代表性传承人',
       bio: '1988 年在徐州街头第一次见到面塑，从此白天务农、夜里灯下苦练，捏坏的面团不知堆了多少。如今是副高级面塑艺术师、省级非遗「临泽面塑」代表性传承人，也是甘肃省「乡村工匠」，人物、动物、花卉、卡通四大类七十多个品种信手拈来。为了让作品不易开裂，他反复试验出添料与铁丝塑形的法子；2010 年起又把课开进校园和社区——「一个人的力量有限，只有孩子们爱上它，面塑才算真正活下去」。'
     },
@@ -108,6 +111,7 @@
       y: 335.5,
       name: '侯京政',
       avatarPos: '50% 30%',
+      avatarZoom: 1.5,
       title: '雄安新区非遗「王家营村花饽饽制作技艺」代表性传承人',
       bio: '雄安新区容城县晾马台镇张庄村人。小时候跟着家里老人学做花饽饽，一捏二十多年：鸡蛋、牛奶和面，颜色全靠南瓜、菠菜、甜菜根、仙人掌果粉调出来，一点色素不加。他给老手艺装上雄安元素——白洋淀的「鸟中大熊猫」青头潜鸭被捏成三厘米的小面塑，荷花、地标、卡通 IP「小雄小安」也陆续揉进面团。一进腊月每天订单上百个，礼盒发往北京、天津、山东、湖北。'
     },
@@ -163,6 +167,19 @@
       list.push('images/inheritor/inheritor-' + person.id + '-1.' + ext);
     });
     return list;
+  }
+
+  /* 头像样式：场景照可用 avatarPos 定裁切焦点，avatarZoom 放大到人脸 */
+  function avatarStyle(person) {
+    var css = [];
+    if (person.avatarPos && !person.avatarZoom) {
+      css.push('object-position:' + person.avatarPos);
+    }
+    if (person.avatarZoom) {
+      css.push('transform:scale(' + person.avatarZoom + ')');
+      css.push('transform-origin:' + (person.avatarPos || '50% 50%'));
+    }
+    return css.length ? ' style="' + escapeHtml(css.join(';')) + '"' : '';
   }
 
   /* ============ 地图本体：克隆模块①的中国地图 ============ */
@@ -326,7 +343,7 @@
           '" width="52" height="52" decoding="async" data-person="' +
           escapeHtml(person.id) +
           '"' +
-          (person.avatarPos ? ' style="object-position:' + escapeHtml(person.avatarPos) + '"' : '') +
+          avatarStyle(person) +
           '/>' +
           AVATAR_PLACEHOLDER +
           '</div>' +
