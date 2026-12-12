@@ -76,18 +76,19 @@ export function createStudioEnvironment(renderer) {
 
 /**
  * 工作台默认光照参数
- * 数值按物理光照单位给：环境图 0.75 + 天光 0.45 + 主光 2.3，
- * 受光面 irradiance 约 1.3π，ACES 曝光 1.2 后回到材质固有色附近，暗面仍保留层次
+ * 数值按物理光照单位给：环境图 0.55 + 天光 0.4 + 主光 2.1，受光面 irradiance 约 1.1π，
+ * ACES 曝光 1.0 —— 亮到能看清材质固有色，又不至于把白面团、浅色案板推到过曝。
+ * 整体偏亮/偏暗调 exposure 一档即可（0.9 更沉、1.15 更白）。
  */
 export const STUDIO_LIGHTING = {
   ambient: 0,
-  hemisphere: { sky: 0xffffff, ground: 0xd9cbb8, intensity: 0.45 },
-  key: { color: 0xfffaf2, intensity: 2.3, position: [3, 6, 4] },
-  fill: { color: 0xcfe0f0, intensity: 0.5, position: [-3, 2.4, -2.4] },
-  rim: { color: 0xffffff, intensity: 0.32, position: [-1.4, 3.2, -4.2] },
-  envIntensity: 0.75,
+  hemisphere: { sky: 0xffffff, ground: 0xd9cbb8, intensity: 0.4 },
+  key: { color: 0xfffaf2, intensity: 2.1, position: [3, 6, 4] },
+  fill: { color: 0xcfe0f0, intensity: 0.45, position: [-3, 2.4, -2.4] },
+  rim: { color: 0xffffff, intensity: 0.3, position: [-1.4, 3.2, -4.2] },
+  envIntensity: 0.55,
   toneMapping: 'aces',
-  exposure: 1.2
+  exposure: 1.0
 };
 
 /**
