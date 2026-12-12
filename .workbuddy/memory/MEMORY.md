@@ -14,6 +14,12 @@
 - 后台登录走 CORS 白名单（只认 `PUBLIC_BASE_URL`/`FRONTEND_BASE_URL` 与 3000、8765 四个地址）。临时库测试要起在 **3000**，换 3311 之类端口会让 `/api/admin/login` 返回 500 `Not allowed by CORS`，页面卡在登录页。
 - 后台音频等静态资源放 `backend/public/admin/` 下（Express 只挂 `/admin` 指该目录，引用不到 `frontend/`），需要时从 `frontend/audio/` 复制一份。
 
+## 3D 场景光照（务必复用，别各写一套）
+- 统一入口 `frontend/js/studio-lighting.js`：`applyStudioLighting(scene, renderer)` 出环境图 + 三点光 + ACES，
+  `tuneImportedMaterials(root, envIntensity)` 校准导入 GLB。three r160 无 `scene.environmentIntensity`，强度只能落材质；
+  灯光按物理单位算，直射光总量要在 π 附近才还原固有色，只堆 AmbientLight(0.5) 会一直发灰。
+- 提亮后复核浅色大平面：案板已从 0xfff3d6 调到 0xdcbe8a，否则过曝成纯白。
+
 ## 3D / WebGL 页面的自动化验证
 - 沙箱内跑无头 Chrome：GPU 进程起不来（`GPU process exited unexpectedly: exit_code=6`），`Page.captureScreenshot` 会超时，`--no-sandbox` 也救不回来。
 - 可行做法：`e2e`（已 `npm ci`）里的 Playwright 驱动**本机 Chrome**，`chromium.launch({ channel:'chrome', headless:true, args:['--no-sandbox','--disable-gpu-sandbox'] })`，且整条命令要 `dangerouslyDisableSandbox: true`。首屏 `page.screenshot()` 能出图，WebGL2 正常。
