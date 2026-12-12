@@ -135,13 +135,15 @@
     threeLoadPromise = Promise.all([
       import('three'),
       import('three/addons/controls/OrbitControls.js'),
-      import('three/addons/loaders/GLTFLoader.js')
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('./studio-lighting.js?v=20261212b')
     ])
       .then(function (mods) {
         threeBundle = {
           THREE: mods[0],
           OrbitControls: mods[1].OrbitControls,
-          GLTFLoader: mods[2].GLTFLoader
+          GLTFLoader: mods[2].GLTFLoader,
+          lighting: mods[3]
         };
         return threeBundle;
       })
@@ -282,13 +284,8 @@
           renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
           renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-          scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-          var dir = new THREE.DirectionalLight(0xffffff, 0.95);
-          dir.position.set(2, 4, 3);
-          scene.add(dir);
-          var fill = new THREE.DirectionalLight(0xa8bdd0, 0.35);
-          fill.position.set(-2, 1, -1);
-          scene.add(fill);
+          // 与工作台共用一套明亮光照，工具模型不再发暗
+          bundle.lighting.applyStudioLighting(scene, renderer);
 
           controls = new bundle.OrbitControls(camera, canvas);
           controls.enableDamping = true;
@@ -415,6 +412,12 @@
         .then(function (gltf) {
           if (gen !== loadGeneration || !gltf) return;
           currentModel = gltf.scene;
+          if (threeBundle.lighting) {
+            threeBundle.lighting.tuneImportedMaterials(
+              currentModel,
+              threeBundle.lighting.STUDIO_LIGHTING.envIntensity
+            );
+          }
           scene.add(currentModel);
           fitModel(currentModel);
           if (loadingEl) loadingEl.hidden = true;

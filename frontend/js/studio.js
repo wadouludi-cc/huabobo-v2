@@ -9,6 +9,11 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
 import { createHumanAvatar } from './avatar-human.js?v=20261207b';
+import {
+  applyStudioLighting,
+  tuneImportedMaterials,
+  STUDIO_LIGHTING
+} from './studio-lighting.js?v=20261212b';
 
 function canRunStudio() {
   if (typeof Api !== 'undefined' && !Api.isLoggedIn()) {
@@ -694,6 +699,7 @@ async function renderGlbThumbnailDataUrl(glbUrl, size) {
   let renderer;
   let holder;
   let scene;
+  let rig;
   try {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf3ebe0);
@@ -711,15 +717,11 @@ async function renderGlbThumbnailDataUrl(glbUrl, size) {
     holder.style.cssText = 'position:fixed;left:-9999px;top:0;width:' + size + 'px;height:' + size + 'px;opacity:0;pointer-events:none;';
     holder.appendChild(renderer.domElement);
     document.body.appendChild(holder);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
-    const key = new THREE.DirectionalLight(0xfff4e8, 1);
-    key.position.set(2.4, 4.2, 3.2);
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0xb8c4d4, 0.45);
-    fill.position.set(-2.4, 1.4, -2.2);
-    scene.add(fill);
+    // 缩略图与工作台共用一套光照，避免卡片小图比实际摆上去暗一截
+    rig = applyStudioLighting(scene, renderer);
     const gltf = await gltfLoader.loadAsync(glbUrl);
     const model = gltf.scene;
+    tuneImportedMaterials(model, STUDIO_LIGHTING.envIntensity);
     model.updateMatrixWorld(true);
     model.traverse(function (child) {
       if (child.isMesh) {
@@ -758,6 +760,7 @@ async function renderGlbThumbnailDataUrl(glbUrl, size) {
     return '';
   } finally {
     if (holder && holder.parentNode) holder.parentNode.removeChild(holder);
+    if (rig && rig.envTexture) rig.envTexture.dispose();
     if (renderer) {
       renderer.dispose();
       const gl = renderer.getContext && renderer.getContext();
@@ -856,6 +859,8 @@ async function createModelMeshFromEntry(entry) {
     const gltf = await gltfLoader.loadAsync(entry.glbUrl);
     const mesh = gltf.scene;
     fitStudioModel(mesh);
+    // 导入的模型常被导出成「纯金属」或带错误的环境强度，统一按工作台环境光重新校准
+    tuneImportedMaterials(mesh, STUDIO_LIGHTING.envIntensity);
     mesh.traverse((c) => {
       if (c.isMesh) {
         c.castShadow = true;
@@ -1088,9 +1093,13 @@ function initScene() {
   canvas.style.touchAction = 'none';
   setupSceneInteraction();
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-  const dir = new THREE.DirectionalLight(0xffffff, 0.85);
-  dir.position.set(3, 6, 4);
+  /**
+   * 场景光照统一由 studio-lighting 提供：
+   * 程序化环境图（IBL）+ 摄影棚三点光 + ACES 色调映射，
+   * 让导入的 GLB 和面塑材质都回到固有色亮度，不再发灰发暗。
+   */
+  const lightingRig = applyStudioLighting(scene, renderer);
+  const dir = lightingRig.key;
   dir.castShadow = true;
   // 收紧阴影相机到案板范围并提高贴图精度，配合 bias 消除自阴影摩尔纹
   dir.shadow.mapSize.set(2048, 2048);
@@ -1102,15 +1111,16 @@ function initScene() {
   dir.shadow.camera.bottom = -4;
   dir.shadow.bias = -0.0005;
   dir.shadow.normalBias = 0.02;
-  scene.add(dir);
-  const fill = new THREE.DirectionalLight(0x8899aa, 0.35);
-  fill.position.set(-2, 2, -3);
-  scene.add(fill);
 
   const boardGeo = new THREE.BoxGeometry(4.2, 0.12, 2.8);
   board = new THREE.Mesh(
     boardGeo,
-    new THREE.MeshStandardMaterial({ color: 0xfff3d6, roughness: 0.72, metalness: 0.01 })
+    new THREE.MeshStandardMaterial({
+      color: 0xdcbe8a,
+      roughness: 0.72,
+      metalness: 0.01,
+      envMapIntensity: STUDIO_LIGHTING.envIntensity
+    })
   );
   board.position.y = 0.06;
   board.receiveShadow = true;
@@ -1118,7 +1128,12 @@ function initScene() {
 
   boardEdge = new THREE.Mesh(
     new THREE.BoxGeometry(4.35, 0.08, 2.95),
-    new THREE.MeshStandardMaterial({ color: 0xeed9a8, roughness: 0.75, metalness: 0.01 })
+    new THREE.MeshStandardMaterial({
+      color: 0xc8a86e,
+      roughness: 0.75,
+      metalness: 0.01,
+      envMapIntensity: STUDIO_LIGHTING.envIntensity
+    })
   );
   boardEdge.position.y = 0.01;
   scene.add(boardEdge);
