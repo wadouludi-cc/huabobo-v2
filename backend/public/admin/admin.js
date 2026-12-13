@@ -3762,11 +3762,14 @@
     var w = o.work || {};
     var img = w.image ? adminUploadUrl(w.image) : '';
     var instances = (w.studio && w.studio.instances) || [];
-    /* 同一个模型只展示一张照片，重复的用「×N」标在名字右下角 */
+    /* 同一个模型只展示一张照片，重复的用「×N」标在名字右下角；
+       模型已在模型管理里被删除（modelMap 里查不到）的不再展示，也不再显示「模型已删除」占位 */
+    modelMap = modelMap || {};
     var modelGroups = [];
     var modelGroupIndex = {};
     for (var gi = 0; gi < instances.length; gi++) {
       var gid = instances[gi].modelId || '';
+      if (!gid || !modelMap[gid]) continue;
       if (modelGroupIndex[gid] === undefined) {
         modelGroupIndex[gid] = modelGroups.length;
         modelGroups.push({ modelId: gid, count: 0 });
@@ -3988,7 +3991,8 @@
           '">预览生成中…</div>';
         if (pending.indexOf(ins.modelId) < 0) pending.push(ins.modelId);
       } else {
-        cell = '<div class="order-model-empty">' + (m && m.glbUrl ? '预览加载失败' : '模型已删除') + '</div>';
+        /* 模型还在但没有可用的模型文件（glbUrl 为空），给个中性提示，不再提「模型已删除」 */
+        cell = '<div class="order-model-empty">' + (m && m.glbUrl ? '预览加载失败' : '暂无预览') + '</div>';
       }
       html +=
         '<div class="order-model-item">' +
@@ -4007,12 +4011,17 @@
     grid.innerHTML = html;
     reframeOrderImages(body);
 
-    /* 缩略图缺失/被删/坏图时：能拿到 GLB 就退回浏览器生成，拿不到才显示占位 */
+    /* 缩略图缺失/被删/坏图时：能拿到 GLB 就退回浏览器生成；模型已被删除则整项不展示 */
     function fallbackThumb(img) {
       var modelId = img.getAttribute('data-thumb-model');
       var m = modelId ? modelMap[modelId] : null;
       var cached = modelId ? orderModelThumbCache[modelId] : null;
-      if (!m || !m.glbUrl || (cached && cached.error)) {
+      if (!m) {
+        var item = img.closest ? img.closest('.order-model-item') : null;
+        if (item && item.parentNode) item.parentNode.removeChild(item);
+        return;
+      }
+      if (!m.glbUrl || (cached && cached.error)) {
         var box = document.createElement('div');
         box.className = 'order-model-empty';
         box.textContent = '预览加载失败';
