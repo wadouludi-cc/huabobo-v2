@@ -13,7 +13,7 @@ import {
   applyStudioLighting,
   tuneImportedMaterials,
   STUDIO_LIGHTING
-} from './studio-lighting.js?v=20261212c';
+} from './studio-lighting.js?v=20261213a';
 
 function canRunStudio() {
   if (typeof Api !== 'undefined' && !Api.isLoggedIn()) {

@@ -136,7 +136,7 @@
       import('three'),
       import('three/addons/controls/OrbitControls.js'),
       import('three/addons/loaders/GLTFLoader.js'),
-      import('./studio-lighting.js?v=20261212c')
+      import('./studio-lighting.js?v=20261213a')
     ])
       .then(function (mods) {
         threeBundle = {
