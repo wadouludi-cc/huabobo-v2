@@ -806,6 +806,9 @@ main {
   margin-bottom: 16px;
   color: var(--ink);
 }
+.feature-content h3 .title-accent {
+  color: var(--primary-dark);
+}
 
 .feature-content p {
   color: var(--ink-soft);
