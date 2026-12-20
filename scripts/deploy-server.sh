@@ -51,7 +51,10 @@ else
   echo "warn: 数据库备份失败（服务可能正在重启），继续发布" >&2
   rm -f "$BACKUP_FILE"
 fi
-ls -t backups/pg-*.sql.gz 2>/dev/null | tail -n +8 | xargs -r rm -f
+# 不用 xargs：服务器环境变量较大时 xargs 会报 "environment is too large for exec"
+ls -t backups/pg-*.sql.gz 2>/dev/null | tail -n +8 | while IFS= read -r old_backup; do
+  rm -f "$old_backup"
+done
 
 # 更新代码（reset 会清掉上次自动 bump 的 ?v，保证下次 pull 不冲突）
 # SKIP_FETCH=1 用于 CI 已把代码直接同步到服务器的场景，避免服务器侧再访问 GitHub 卡住
