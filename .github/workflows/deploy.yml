@@ -19,11 +19,11 @@ jobs:
     timeout-minutes: 20
     environment: production
     env:
-      # 服务器存放仓库的绝对路径，如 /opt/huabobo-v2
-      DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
-      SSH_HOST: ${{ secrets.SSH_HOST }}
-      SSH_USER: ${{ secrets.SSH_USER }}
-      SSH_PORT: ${{ secrets.SSH_PORT }}
+      # 固定部署到新服务器，避免 production 环境 secrets 仍指向旧站
+      DEPLOY_DIR: /opt/huabobo-v2
+      SSH_HOST: 47.104.24.130
+      SSH_USER: root
+      SSH_PORT: 22
     steps:
       - name: checkout deployed commit
         uses: actions/checkout@v4
