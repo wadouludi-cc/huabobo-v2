@@ -58,9 +58,23 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_KEY }}
 
+      - name: sync code to server
+        run: |
+          PORT="${SSH_PORT:-22}"
+          # 国内服务器 git fetch GitHub 经常卡住，改由 Actions 直接把代码传过去
+          # 保留服务器上的 .env / backups / .git/config，避免覆盖配置和远端设置
+          tar czf /tmp/huabobo-code.tgz \
+            --exclude='./.env' \
+            --exclude='./backups' \
+            --exclude='./node_modules' \
+            --exclude='./.git/config' \
+            .
+          ssh -p "$PORT" -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
+            "cd '$DEPLOY_DIR' && tar xzf -" < /tmp/huabobo-code.tgz
+
       - name: run deploy script on server
         run: |
           PORT="${SSH_PORT:-22}"
           SHA="${{ github.event.workflow_run.head_sha }}"
           ssh -p "$PORT" -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
-            "cd '$DEPLOY_DIR' && bash scripts/deploy-server.sh '$SHA'"
+            "cd '$DEPLOY_DIR' && SKIP_FETCH=1 bash scripts/deploy-server.sh '$SHA'"

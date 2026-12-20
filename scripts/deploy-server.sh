@@ -54,7 +54,14 @@ fi
 ls -t backups/pg-*.sql.gz 2>/dev/null | tail -n +8 | xargs -r rm -f
 
 # 更新代码（reset 会清掉上次自动 bump 的 ?v，保证下次 pull 不冲突）
-git fetch origin main
+# SKIP_FETCH=1 用于 CI 已把代码直接同步到服务器的场景，避免服务器侧再访问 GitHub 卡住
+if [ "${SKIP_FETCH:-}" != "1" ]; then
+  git fetch origin main
+fi
+git cat-file -e "${TARGET_SHA}^{commit}" || {
+  echo "服务器上找不到提交 ${TARGET_SHA}，请先同步代码" >&2
+  exit 1
+}
 git reset --hard "$TARGET_SHA"
 
 if [ -z "$BUILD" ]; then
