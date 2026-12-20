@@ -73,9 +73,43 @@ fi
 echo "BUILD=${BUILD}"
 
 # 刷新前端缓存键（只改已有 ?v，保证用户拿到新前端）
-node frontend/scripts/bump-cache.js "$BUILD"
+# 新服务器可能没装 Node，优先用原脚本，缺失时用 shell 实现同样的替换规则
+if command -v node >/dev/null 2>&1 && [ "${FORCE_SHELL_BUMP:-}" != "1" ]; then
+  node frontend/scripts/bump-cache.js "$BUILD"
+else
+  echo "node 不可用，使用 shell 后备方案刷新缓存键"
+  changed=0
+  while IFS= read -r -d '' f; do
+    if grep -q '?v=' "$f"; then
+      sed -i -E "s/\?v=[A-Za-z0-9._-]+/?v=${BUILD}/g" "$f"
+      echo "bump ${f#frontend/}"
+      changed=$((changed + 1))
+    fi
+  done < <(find frontend -type f -name '*.html' -print0)
+  if [ -f frontend/js/studio.js ] && grep -q '?v=' frontend/js/studio.js; then
+    sed -i -E "s/\?v=[A-Za-z0-9._-]+/?v=${BUILD}/g" frontend/js/studio.js
+    echo "bump js/studio.js"
+    changed=$((changed + 1))
+  fi
+  if [ -f frontend/js/api-config.js ] && grep -q "var BUILD = '" frontend/js/api-config.js; then
+    sed -i -E "s/var BUILD = '[^']*';/var BUILD = '${BUILD}';/" frontend/js/api-config.js
+    echo "bump js/api-config.js BUILD"
+    changed=$((changed + 1))
+  fi
+  echo "BUILD_ID=${BUILD} files changed: ${changed}"
+fi
 
-docker compose up -d --build
+# 先停 web，避免旧容器还没释放 80/443 时新容器 bind 失败
+docker compose stop web >/dev/null 2>&1 || true
+
+# 后端代码没变就不重建镜像（国内 apt 源很慢），只重启容器让 bind mount 的前端生效
+if [ "$PREV_SHA" != "unknown" ] && git diff --name-only "$PREV_SHA" "$TARGET_SHA" | grep -q '^backend/'; then
+  echo "backend changed, rebuilding image"
+  docker compose up -d --build
+else
+  echo "backend unchanged, reuse existing image"
+  docker compose up -d
+fi
 docker compose ps
 
 # 健康门禁：后端 db:connected + 前端 200
