@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>面塑 DIY 工作台 — 指间塑</title>
   <link rel="stylesheet" href="css/style.css?v=20261129">
-  <link rel="stylesheet" href="css/studio.css?v=20261230b">
+  <link rel="stylesheet" href="css/studio.css?v=20261230d">
 </head>
 <body class="studio-page">
 
@@ -376,6 +376,23 @@
             <span>导入到案板</span>
           </button>
         </div>
+
+        <div class="studio-ai-image-section studio-ai-image-section--history">
+          <div class="studio-ai-image-section__head">
+            <span class="studio-ai-image-step">3</span>
+            <span>历史生成记录</span>
+            <span id="ai-history-count" class="studio-ai-image-badge" hidden></span>
+          </div>
+          <div id="ai-history-list" class="studio-ai-history-list"></div>
+          <p id="ai-history-empty" class="studio-ai-history-empty">
+            <i data-lucide="history"></i>
+            <span>还没有生成记录，上传图片生成后会自动保存在这里</span>
+          </p>
+          <p id="ai-history-loading" class="studio-ai-history-empty" hidden>
+            <span class="studio-ai-image-spinner" aria-hidden="true"></span>
+            <span>正在加载历史记录…</span>
+          </p>
+        </div>
       </div>
     </div>
   </div>
@@ -488,7 +505,7 @@
       function loadStudio() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'js/studio.js?v=20261230a';
+        s.src = 'js/studio.js?v=20261230b';
         document.body.appendChild(s);
       }
       loadStudio();

@@ -271,7 +271,25 @@ const addressChangeRequests = pgTable(
   ]
 );
 
+/** AI 图生模型历史：按用户隔离，保存每次生成的源图与 GLB 模型，供随时再次调用 */
+const aiImageModels = pgTable(
+  'ai_image_models',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    name: text('name').notNull().default('AI图生花饽饽'),
+    glbUrl: text('glb_url').notNull(),
+    sourceImageUrl: text('source_image_url').notNull().default(''),
+    provider: text('provider').notNull().default('placeholder'),
+    isPlaceholder: boolean('is_placeholder').notNull().default(false),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull()
+  },
+  (t) => [index('ai_image_models_user_created_idx').on(t.userId, t.createdAt)]
+);
+
 module.exports = {
+  aiImageModels,
   users,
   works,
   comments,

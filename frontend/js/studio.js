@@ -124,6 +124,8 @@ let aiImageSourceName = '';
 let aiImageStream = null;
 let aiGenerated = null;
 let aiImageBusy = false;
+let aiHistory = [];
+let aiHistoryLoading = false;
 const aiImageDialog = document.getElementById('studio-ai-image-dialog');
 const aiImageFileInput = document.getElementById('ai-image-file');
 const aiImageCamera = document.getElementById('ai-image-camera');
@@ -1505,6 +1507,7 @@ function openAiImageDialog() {
     aiImageDialog.setAttribute('aria-hidden', 'false');
   }
   refreshLucide();
+  loadAiHistory();
 }
 
 function closeAiImageDialog() {
@@ -1566,6 +1569,7 @@ async function generateAiModel() {
     }
     if (importBtn) importBtn.disabled = false;
     setStatus('模型已生成，点击「导入到案板」放到工作台');
+    loadAiHistory();
   } catch (e) {
     console.warn('[studio] 图片转模型失败', e);
     if (loading) loading.hidden = true;
@@ -1578,8 +1582,9 @@ async function generateAiModel() {
   }
 }
 
-async function importAiModelToBoard() {
-  if (!aiGenerated || aiImageBusy) return;
+async function importAiModelToBoard(source) {
+  const target = source || aiGenerated;
+  if (!target || aiImageBusy) return;
   const base = apiBase();
   aiImageBusy = true;
   const importBtn = document.getElementById('btn-ai-import-board');
@@ -1588,20 +1593,20 @@ async function importAiModelToBoard() {
   if (importBtn) importBtn.disabled = true;
   try {
     let entry = {
-      id: aiGenerated.id,
-      name: aiGenerated.name || 'AI图生花饽饽',
+      id: target.id,
+      name: target.name || 'AI图生花饽饽',
       desc: '',
       enabled: true,
       type: 'glb',
-      glbUrl: aiGenerated.glbUrl,
-      thumbnail: aiGenerated.sourceImageUrl || ''
+      glbUrl: target.glbUrl,
+      thumbnail: target.sourceImageUrl || ''
     };
     if (base) {
       const cat = MODEL_CATEGORIES.find(function (c) { return String(c.name || '').trim() === AI_IMAGE_CATEGORY_NAME; });
       const res = await fetch(base + '/api/image-to-model/import', {
         method: 'POST',
         headers: getAiAuthHeaders(),
-        body: JSON.stringify(Object.assign({}, aiGenerated, { categoryId: cat ? cat.id : '' }))
+        body: JSON.stringify(Object.assign({}, target, { categoryId: cat ? cat.id : '' }))
       }).then(function (r) { return r.json().catch(function () { return {}; }); });
       if (res && res.ok && res.data && res.data.glbUrl) {
         entry = {
@@ -1635,6 +1640,216 @@ async function importAiModelToBoard() {
     aiImageBusy = false;
     if (labelEl) labelEl.textContent = '导入到案板';
     if (importBtn) importBtn.disabled = !aiGenerated;
+  }
+}
+
+function formatAiHistoryTime(ms) {
+  const d = new Date(Number(ms) || 0);
+  if (isNaN(d.getTime())) return '';
+  const pad = function (n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function setAiHistoryNotice(msg) {
+  const empty = document.getElementById('ai-history-empty');
+  if (!empty) return;
+  const span = empty.querySelector('span');
+  if (span) span.textContent = msg || '还没有生成记录，上传图片生成后会自动保存在这里';
+  empty.hidden = false;
+}
+
+function renderAiHistory() {
+  const listEl = document.getElementById('ai-history-list');
+  const emptyEl = document.getElementById('ai-history-empty');
+  const loadingEl = document.getElementById('ai-history-loading');
+  const countEl = document.getElementById('ai-history-count');
+  if (!listEl) return;
+  if (loadingEl) loadingEl.hidden = !aiHistoryLoading;
+  if (countEl) {
+    countEl.hidden = aiHistory.length === 0;
+    countEl.textContent = aiHistory.length + ' 条';
+  }
+  listEl.innerHTML = '';
+  if (!aiHistory.length) {
+    listEl.hidden = true;
+    if (emptyEl) emptyEl.hidden = aiHistoryLoading;
+    return;
+  }
+  listEl.hidden = false;
+  if (emptyEl) emptyEl.hidden = true;
+
+  aiHistory.forEach(function (item) {
+    const card = document.createElement('div');
+    card.className = 'studio-ai-history-card' + (aiGenerated && aiGenerated.id === item.id ? ' is-active' : '');
+    card.dataset.historyId = item.id;
+
+    const top = document.createElement('div');
+    top.className = 'studio-ai-history-card__top';
+    if (item.sourceImageUrl) {
+      const thumb = document.createElement('img');
+      thumb.className = 'studio-ai-history-card__thumb';
+      thumb.src = item.sourceImageUrl;
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      top.appendChild(thumb);
+    } else {
+      const thumb = document.createElement('div');
+      thumb.className = 'studio-ai-history-card__thumb studio-ai-history-card__thumb--empty';
+      thumb.innerHTML = '<i data-lucide="box"></i>';
+      top.appendChild(thumb);
+    }
+    const meta = document.createElement('div');
+    meta.className = 'studio-ai-history-card__meta';
+    const name = document.createElement('p');
+    name.className = 'studio-ai-history-card__name';
+    name.textContent = item.name || 'AI图生花饽饽';
+    name.title = name.textContent;
+    const time = document.createElement('p');
+    time.className = 'studio-ai-history-card__time';
+    time.textContent = formatAiHistoryTime(item.createdAt);
+    meta.appendChild(name);
+    meta.appendChild(time);
+    top.appendChild(meta);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'studio-ai-history-card__del';
+    delBtn.title = '删除这条记录';
+    delBtn.setAttribute('aria-label', '删除历史记录');
+    delBtn.innerHTML = '<i data-lucide="trash-2"></i>';
+    delBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      deleteAiHistoryItem(item);
+    });
+    top.appendChild(delBtn);
+    card.appendChild(top);
+
+    const actions = document.createElement('div');
+    actions.className = 'studio-ai-history-card__actions';
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'studio-btn studio-btn--soft';
+    loadBtn.innerHTML = '<span>载入预览</span>';
+    loadBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      loadAiHistoryModel(item);
+    });
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.className = 'studio-btn studio-btn--primary';
+    importBtn.innerHTML = '<span>导入案板</span>';
+    importBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      importAiModelToBoard(item);
+    });
+    actions.appendChild(loadBtn);
+    actions.appendChild(importBtn);
+    card.appendChild(actions);
+
+    card.addEventListener('click', function () { loadAiHistoryModel(item); });
+    listEl.appendChild(card);
+  });
+  refreshLucide();
+}
+
+async function loadAiHistory() {
+  const base = apiBase();
+  if (!base) {
+    aiHistory = [];
+    setAiHistoryNotice('未连接后端服务，暂无法查看历史记录');
+    renderAiHistory();
+    return;
+  }
+  if (aiHistoryLoading) return;
+  aiHistoryLoading = true;
+  renderAiHistory();
+  try {
+    const res = await fetch(base + '/api/image-to-model/history?limit=30', {
+      headers: getAiAuthHeaders()
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+    if (!res || !res.ok || !Array.isArray(res.data)) {
+      aiHistory = [];
+      if (res && res.status === 401) {
+        aiHistory = [];
+        setAiHistoryNotice('登录后即可查看并再次调用自己生成过的模型');
+      } else {
+        setAiHistoryNotice((res && res.message) || '历史记录加载失败，请稍后重试');
+      }
+      return;
+    }
+    aiHistory = res.data;
+    setAiHistoryNotice('还没有生成记录，上传图片生成后会自动保存在这里');
+  } catch (e) {
+    console.warn('[studio] 加载图生模型历史失败', e);
+    setAiHistoryNotice('历史记录加载失败，请稍后重试');
+  } finally {
+    aiHistoryLoading = false;
+    renderAiHistory();
+  }
+}
+
+async function loadAiHistoryModel(item) {
+  if (!item || aiImageBusy) return;
+  aiGenerated = item;
+  aiImageBusy = true;
+  const modelImg = document.getElementById('ai-model-preview-img');
+  const empty = document.getElementById('ai-model-preview-empty');
+  const loading = document.getElementById('ai-model-loading');
+  const loadingText = document.getElementById('ai-model-loading-text');
+  const badge = document.getElementById('ai-model-badge');
+  const importBtn = document.getElementById('btn-ai-import-board');
+  if (modelImg) { modelImg.removeAttribute('src'); modelImg.hidden = true; }
+  if (empty) empty.hidden = true;
+  if (loading) loading.hidden = false;
+  if (loadingText) loadingText.textContent = '正在载入历史模型…';
+  if (importBtn) importBtn.disabled = true;
+  if (badge) {
+    badge.hidden = false;
+    badge.textContent = item.isPlaceholder ? '演示占位模型' : '模型已生成';
+    badge.classList.toggle('is-placeholder', !!item.isPlaceholder);
+  }
+  renderAiHistory();
+  try {
+    const thumb = await renderGlbThumbnailDataUrl(item.glbUrl, 512);
+    if (thumb && modelImg) {
+      modelImg.src = thumb;
+      modelImg.hidden = false;
+    } else {
+      if (empty) empty.hidden = false;
+      setAiModelNotice('历史模型已载入，点「导入到案板」查看');
+    }
+    setStatus('已载入历史模型「' + (item.name || 'AI图生花饽饽') + '」');
+    const preview = document.getElementById('ai-model-preview');
+    if (preview && preview.scrollIntoView) preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } finally {
+    aiImageBusy = false;
+    if (loading) loading.hidden = true;
+    if (importBtn) importBtn.disabled = !aiGenerated;
+  }
+}
+
+async function deleteAiHistoryItem(item) {
+  const base = apiBase();
+  if (!base || aiImageBusy) return;
+  try {
+    const res = await fetch(base + '/api/image-to-model/history/' + encodeURIComponent(item.id), {
+      method: 'DELETE',
+      headers: getAiAuthHeaders()
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+    if (!res || !res.ok) {
+      setStatus('删除历史记录失败：' + ((res && res.message) || '请重试'));
+      return;
+    }
+    aiHistory = aiHistory.filter(function (h) { return h.id !== item.id; });
+    if (aiGenerated && aiGenerated.id === item.id) {
+      aiGenerated = null;
+      resetAiModelPreview();
+    }
+    renderAiHistory();
+    setStatus('已删除历史记录');
+  } catch (e) {
+    console.warn('[studio] 删除图生模型历史失败', e);
+    setStatus('删除历史记录失败，请重试');
   }
 }
 

@@ -139,6 +139,8 @@ async function connectDb() {
       await pgPool.query("CREATE INDEX IF NOT EXISTS order_reviews_work_idx ON order_reviews (work_id)");
       await pgPool.query("CREATE TABLE IF NOT EXISTS order_messages (id TEXT PRIMARY KEY NOT NULL, order_id TEXT DEFAULT '' NOT NULL, role TEXT DEFAULT 'user' NOT NULL, user_id TEXT DEFAULT '' NOT NULL, content TEXT DEFAULT '' NOT NULL, created_at BIGINT NOT NULL)");
       await pgPool.query("CREATE INDEX IF NOT EXISTS order_messages_order_idx ON order_messages (order_id)");
+      await pgPool.query("CREATE TABLE IF NOT EXISTS ai_image_models (id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, name TEXT DEFAULT 'AI图生花饽饽' NOT NULL, glb_url TEXT NOT NULL, source_image_url TEXT DEFAULT '' NOT NULL, provider TEXT DEFAULT 'placeholder' NOT NULL, is_placeholder BOOLEAN DEFAULT false NOT NULL, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL)");
+      await pgPool.query("CREATE INDEX IF NOT EXISTS ai_image_models_user_created_idx ON ai_image_models (user_id, created_at)");
     } catch (e) {
       console.warn('[db] 兼容列检查跳过', e.message);
     }
@@ -203,6 +205,8 @@ async function connectDb() {
       sqliteHandle.exec("CREATE INDEX IF NOT EXISTS order_reviews_work_idx ON order_reviews (work_id)");
       sqliteHandle.exec("CREATE TABLE IF NOT EXISTS order_messages (id TEXT PRIMARY KEY NOT NULL, order_id TEXT DEFAULT '' NOT NULL, role TEXT DEFAULT 'user' NOT NULL, user_id TEXT DEFAULT '' NOT NULL, content TEXT DEFAULT '' NOT NULL, created_at INTEGER NOT NULL)");
       sqliteHandle.exec("CREATE INDEX IF NOT EXISTS order_messages_order_idx ON order_messages (order_id)");
+      sqliteHandle.exec("CREATE TABLE IF NOT EXISTS ai_image_models (id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL, name TEXT DEFAULT 'AI图生花饽饽' NOT NULL, glb_url TEXT NOT NULL, source_image_url TEXT DEFAULT '' NOT NULL, provider TEXT DEFAULT 'placeholder' NOT NULL, is_placeholder INTEGER DEFAULT 0 NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+      sqliteHandle.exec("CREATE INDEX IF NOT EXISTS ai_image_models_user_created_idx ON ai_image_models (user_id, created_at)");
     } catch (e) {
       console.warn('[db] 兼容列检查跳过', e.message);
     }

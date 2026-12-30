@@ -3,6 +3,8 @@
  *
  * - GET  /api/image-to-model/config     当前使用的生成服务（external / placeholder）
  * - POST /api/image-to-model/generate   multipart image 文件 或 JSON { image: dataURL }
+ * - GET  /api/image-to-model/history    当前用户生成过的模型历史（含 GLB），按时间倒序
+ * - DELETE /api/image-to-model/history/:id  删除自己的某条历史记录
  * - POST /api/image-to-model/import     把生成结果挂到「AI图生模型」分类，并返回案板模型条目
  *
  * 真实 API 接入点：utils/imageToModelProvider.js + .env 中的 IMAGE_TO_MODEL_* 变量。
@@ -11,7 +13,7 @@ const express = require('express');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
-const { eq } = require('drizzle-orm');
+const { and, desc, eq } = require('drizzle-orm');
 const config = require('../config');
 const dbm = require('../db/client');
 const { newId, nowMs } = require('../db/helpers');
@@ -114,6 +116,26 @@ router.post(
       destGlbPath
     });
 
+    const isPlaceholder = provider === 'placeholder';
+    const now = nowMs();
+    if (dbm.isDbReady()) {
+      try {
+        await dbm.db.insert(dbm.schema.aiImageModels).values({
+          id,
+          userId: req.userId,
+          name,
+          glbUrl: modelRel,
+          sourceImageUrl: sourceRel,
+          provider,
+          isPlaceholder,
+          createdAt: now,
+          updatedAt: now
+        });
+      } catch (e) {
+        console.warn('[image-to-model] 历史记录写入失败', e.message);
+      }
+    }
+
     res.json({
       ok: true,
       data: {
@@ -122,10 +144,65 @@ router.post(
         glbUrl: publicUrl(modelRel),
         sourceImageUrl: publicUrl(sourceRel),
         provider,
-        isPlaceholder: provider === 'placeholder',
-        status: 'done'
+        isPlaceholder,
+        status: 'done',
+        createdAt: now
       }
     });
+  })
+);
+
+router.get(
+  '/history',
+  requireUser,
+  requireDb,
+  asyncHandler(async function (req, res) {
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 30));
+    const rows = await dbm.db
+      .select()
+      .from(dbm.schema.aiImageModels)
+      .where(eq(dbm.schema.aiImageModels.userId, req.userId))
+      .orderBy(desc(dbm.schema.aiImageModels.createdAt))
+      .limit(limit);
+
+    const list = rows
+      .filter(function (row) {
+        return fs.existsSync(path.join(config.uploadDir, MODEL_SUBDIR, path.basename(row.glbUrl)));
+      })
+      .map(function (row) {
+        return {
+          id: row.id,
+          name: row.name,
+          glbUrl: publicUrl(row.glbUrl),
+          sourceImageUrl: row.sourceImageUrl ? publicUrl(row.sourceImageUrl) : '',
+          provider: row.provider,
+          isPlaceholder: !!row.isPlaceholder,
+          status: 'done',
+          createdAt: row.createdAt
+        };
+      });
+
+    res.json({ ok: true, data: list });
+  })
+);
+
+router.delete(
+  '/history/:id',
+  requireUser,
+  requireDb,
+  asyncHandler(async function (req, res) {
+    const id = String(req.params.id || '').replace(/[^\w-]/g, '');
+    if (!id) return res.status(400).json({ ok: false, message: '历史记录 ID 无效' });
+    const deleted = await dbm.db
+      .delete(dbm.schema.aiImageModels)
+      .where(
+        and(eq(dbm.schema.aiImageModels.id, id), eq(dbm.schema.aiImageModels.userId, req.userId))
+      )
+      .returning({ id: dbm.schema.aiImageModels.id });
+    if (!deleted.length) {
+      return res.status(404).json({ ok: false, message: '历史记录不存在' });
+    }
+    res.json({ ok: true, data: { id } });
   })
 );
 

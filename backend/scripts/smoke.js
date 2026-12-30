@@ -701,6 +701,24 @@ async function req(method, path, body, token) {
       bytes: glbBuf.length
     });
   }
+  r = await req('GET', '/api/image-to-model/history');
+  check('image-to-model history no token 401', r.status === 401, r);
+  r = await req('GET', '/api/image-to-model/history', undefined, utoken);
+  const hist = (r.data && r.data.data) || [];
+  check(
+    'image-to-model history lists generated model',
+    r.status === 200 && hist.some(function (h) { return h.id === gen.id && /\.glb$/.test(h.glbUrl || ''); }),
+    r.data
+  );
+  r = await req('GET', '/api/image-to-model/history', undefined, btoken);
+  check(
+    'image-to-model history isolated per user',
+    r.status === 200 && !((r.data.data || []).some(function (h) { return h.id === gen.id; })),
+    r.data
+  );
+  r = await req('DELETE', '/api/image-to-model/history/' + gen.id, undefined, btoken);
+  check('image-to-model history delete by other user 404', r.status === 404, r);
+
   r = await req('POST', '/api/image-to-model/import', gen || {}, utoken);
   const imported = r.data && r.data.data;
   check(
@@ -710,6 +728,12 @@ async function req(method, path, body, token) {
   );
   if (imported && imported.savedToLibrary) {
     await req('DELETE', '/api/admin/studio-models/' + imported.id, undefined, token);
+  }
+  if (gen && gen.id) {
+    r = await req('DELETE', '/api/image-to-model/history/' + gen.id, undefined, utoken);
+    check('image-to-model history delete 200', r.status === 200, r);
+    r = await req('DELETE', '/api/image-to-model/history/' + gen.id, undefined, utoken);
+    check('image-to-model history repeat delete 404', r.status === 404, r);
   }
 
   r = await req('DELETE', '/api/admin/studio-models/' + mid, undefined, token);
