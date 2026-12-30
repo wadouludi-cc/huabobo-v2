@@ -8,7 +8,7 @@ ARG APT_MIRROR
 ARG NPM_REGISTRY
 
 RUN set -eux; \
-    if [ -n "$APT_MIRROR" ]; then \
+    if [ -n "${APT_MIRROR:-}" ]; then \
       mirror="$APT_MIRROR"; \
       if [ "$APT_MIRROR" = "auto" ]; then \
         if node -e "fetch('http://mirrors.cloud.aliyuncs.com/debian/dists/bookworm/InRelease',{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then \
@@ -29,7 +29,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 # prebuild 优先（快），缺失时自动 node-gyp 从源码构建（上有工具链则必成）
-RUN if [ -n "$NPM_REGISTRY" ]; then npm config set registry "$NPM_REGISTRY"; fi \
+RUN if [ -n "${NPM_REGISTRY:-}" ]; then npm config set registry "$NPM_REGISTRY"; fi \
  && npm config set fetch-retries 2 fetch-timeout 60000 \
  && npm ci --omit=dev && npm cache clean --force
 
