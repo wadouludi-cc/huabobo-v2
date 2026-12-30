@@ -219,9 +219,9 @@ elif [ "$MODE" != "1" ] && [ "$PREV_SHA" != "unknown" ]; then
   esac
 fi
 if [ "$backend_changed" = "1" ]; then
-  log "backend changed, building image (timeout 600s) ..."
-  if ! run_limited 600 docker compose build backend; then
-    fail "后端镜像构建失败或超时（600s）"
+  log "backend changed, building image (timeout 900s) ..."
+  if ! run_limited 900 docker compose build backend; then
+    fail "后端镜像构建失败或超时（900s）"
   fi
   BUILD_COMPLETED=1
   log "image built, starting containers (timeout 240s) ..."
