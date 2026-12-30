@@ -86,7 +86,10 @@ const DEFAULT_STUDIO_CATEGORIES = [
   '航空交通',
   '深海元素',
   '教师元素',
-  '花子草房子元素'
+  '花子草房子元素',
+  '真实扫描件',
+  'AI文生模型',
+  'AI图生模型'
 ];
 
 const CATEGORY_CARD_COLORS = [
@@ -113,6 +116,18 @@ const gltfLoader = new GLTFLoader();
 gltfLoader.setCrossOrigin('anonymous');
 let modelLibrarySig = '';
 let libraryThumbQueue = Promise.resolve();
+
+/** AI 图生模型弹窗状态 */
+const AI_IMAGE_CATEGORY_NAME = 'AI图生模型';
+let aiImageDataUrl = '';
+let aiImageSourceName = '';
+let aiImageStream = null;
+let aiGenerated = null;
+let aiImageBusy = false;
+const aiImageDialog = document.getElementById('studio-ai-image-dialog');
+const aiImageFileInput = document.getElementById('ai-image-file');
+const aiImageCamera = document.getElementById('ai-image-camera');
+const aiImageCameraVideo = document.getElementById('ai-image-camera-video');
 
 const viewport = document.getElementById('studio-viewport');
 const canvas = document.getElementById('studio-canvas');
@@ -1309,7 +1324,8 @@ function buildCategoryList() {
     btn.dataset.categoryId = c.id;
     btn.textContent = c.name;
     btn.addEventListener('click', function () {
-      openLibraryDialog(c);
+      if (String(c.name || '').trim() === AI_IMAGE_CATEGORY_NAME) openAiImageDialog();
+      else openLibraryDialog(c);
     });
     list.appendChild(btn);
   });
@@ -1327,6 +1343,337 @@ function setupLibraryDialog() {
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && openLibraryCategory) closeLibraryDialog();
   });
+}
+
+function getAiAuthHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    const t = window.Api && Api.getAuthToken ? Api.getAuthToken() : (sessionStorage.getItem('zhijiansu_user_token') || '');
+    if (t) headers.Authorization = 'Bearer ' + t;
+  } catch (e) {}
+  return headers;
+}
+
+function setAiImageNotice(msg) {
+  const empty = document.getElementById('ai-image-preview-empty');
+  if (!empty) return;
+  empty.innerHTML = '<i data-lucide="image"></i><span></span>';
+  const span = empty.querySelector('span');
+  if (span) span.textContent = msg || '上传本地图片或现场拍照后在此预览';
+  refreshLucide();
+}
+
+function setAiModelNotice(msg) {
+  const empty = document.getElementById('ai-model-preview-empty');
+  if (!empty) return;
+  empty.innerHTML = '<i data-lucide="box"></i><span></span>';
+  const span = empty.querySelector('span');
+  if (span) span.textContent = msg || '点击「图片转模型」后在此预览';
+  refreshLucide();
+}
+
+function resetAiModelPreview() {
+  const img = document.getElementById('ai-model-preview-img');
+  const empty = document.getElementById('ai-model-preview-empty');
+  const loading = document.getElementById('ai-model-loading');
+  const badge = document.getElementById('ai-model-badge');
+  if (img) { img.removeAttribute('src'); img.hidden = true; }
+  if (empty) empty.hidden = false;
+  if (loading) loading.hidden = true;
+  if (badge) badge.hidden = true;
+  const importBtn = document.getElementById('btn-ai-import-board');
+  if (importBtn) importBtn.disabled = true;
+  setAiModelNotice('点击「图片转模型」后在此预览');
+}
+
+function stopAiCamera() {
+  if (aiImageStream) {
+    aiImageStream.getTracks().forEach(function (track) { track.stop(); });
+    aiImageStream = null;
+  }
+  if (aiImageCameraVideo) aiImageCameraVideo.srcObject = null;
+  if (aiImageCamera) aiImageCamera.hidden = true;
+}
+
+function readAndCompressImageFile(file) {
+  return new Promise(function (resolve, reject) {
+    if (!file) return reject(new Error('未选择图片'));
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type || '')) {
+      return reject(new Error('仅支持 png / jpg / webp 图片'));
+    }
+    const reader = new FileReader();
+    reader.onerror = function () { reject(new Error('读取图片失败')); };
+    reader.onload = function () {
+      const src = String(reader.result || '');
+      const img = new Image();
+      img.onerror = function () { resolve(src); };
+      img.onload = function () {
+        try {
+          const maxEdge = 1280;
+          const scale = Math.min(1, maxEdge / Math.max(img.width, img.height, 1));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const out = c.toDataURL('image/jpeg', 0.9);
+          resolve(out.length < src.length || src.length > 8 * 1024 * 1024 ? out : src);
+        } catch (e) {
+          resolve(src);
+        }
+      };
+      img.src = src;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function setAiImageData(dataUrl, label) {
+  aiImageDataUrl = dataUrl;
+  aiImageSourceName = String(label || '').replace(/\.[^.]+$/, '').slice(0, 40) || 'AI图生花饽饽';
+  aiGenerated = null;
+  const img = document.getElementById('ai-image-preview-img');
+  const empty = document.getElementById('ai-image-preview-empty');
+  if (img) { img.src = dataUrl; img.hidden = false; }
+  if (empty) empty.hidden = true;
+  resetAiModelPreview();
+  const genBtn = document.getElementById('btn-ai-generate-model');
+  if (genBtn) genBtn.disabled = false;
+  setStatus('图片已就绪，点击「图片转模型」生成 3D 模型');
+}
+
+async function startAiCamera() {
+  if (aiImageStream) { stopAiCamera(); return; }
+  if (!window.ZJS || !ZJS.Camera) {
+    setStatus('摄像头组件未加载');
+    setAiImageNotice('摄像头组件未加载');
+    return;
+  }
+  try {
+    const stream = await ZJS.Camera.requestVideoStream({ preferEnvironment: true });
+    aiImageStream = stream;
+    if (aiImageCameraVideo) {
+      aiImageCameraVideo.srcObject = stream;
+      await aiImageCameraVideo.play().catch(function () {});
+    }
+    if (aiImageCamera) aiImageCamera.hidden = false;
+    setStatus('摄像头已打开，请对准花饽饽拍照');
+  } catch (e) {
+    const msg = ZJS.Camera.friendlyCameraError ? ZJS.Camera.friendlyCameraError(e) : (e.message || '无法打开摄像头');
+    setStatus(msg);
+    setAiImageNotice(msg);
+  }
+}
+
+function captureAiPhoto() {
+  if (!aiImageStream || !aiImageCameraVideo || !aiImageCameraVideo.videoWidth) {
+    setStatus('摄像头尚未就绪，请稍候');
+    return;
+  }
+  const v = aiImageCameraVideo;
+  const maxEdge = 1280;
+  const scale = Math.min(1, maxEdge / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(v.videoWidth * scale);
+  c.height = Math.round(v.videoHeight * scale);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  const dataUrl = c.toDataURL('image/jpeg', 0.9);
+  stopAiCamera();
+  setAiImageData(dataUrl, '现场拍摄花饽饽');
+}
+
+function openAiImageDialog() {
+  aiImageDataUrl = '';
+  aiImageSourceName = '';
+  aiGenerated = null;
+  aiImageBusy = false;
+  stopAiCamera();
+  const img = document.getElementById('ai-image-preview-img');
+  if (img) { img.removeAttribute('src'); img.hidden = true; }
+  const empty = document.getElementById('ai-image-preview-empty');
+  if (empty) empty.hidden = false;
+  setAiImageNotice('上传本地图片或现场拍照后在此预览');
+  resetAiModelPreview();
+  const genBtn = document.getElementById('btn-ai-generate-model');
+  if (genBtn) genBtn.disabled = true;
+  if (aiImageDialog) {
+    aiImageDialog.classList.add('is-open');
+    aiImageDialog.setAttribute('aria-hidden', 'false');
+  }
+  refreshLucide();
+}
+
+function closeAiImageDialog() {
+  stopAiCamera();
+  aiImageBusy = false;
+  const genBtn = document.getElementById('btn-ai-generate-model');
+  if (genBtn) genBtn.disabled = !aiImageDataUrl;
+  const loading = document.getElementById('ai-model-loading');
+  if (loading) loading.hidden = true;
+  if (aiImageDialog) {
+    aiImageDialog.classList.remove('is-open');
+    aiImageDialog.setAttribute('aria-hidden', 'true');
+  }
+}
+
+async function generateAiModel() {
+  if (!aiImageDataUrl || aiImageBusy) return;
+  const base = apiBase();
+  if (!base) { setStatus('未连接后端服务'); return; }
+  aiImageBusy = true;
+  const genBtn = document.getElementById('btn-ai-generate-model');
+  const importBtn = document.getElementById('btn-ai-import-board');
+  const loading = document.getElementById('ai-model-loading');
+  const loadingText = document.getElementById('ai-model-loading-text');
+  const empty = document.getElementById('ai-model-preview-empty');
+  const modelImg = document.getElementById('ai-model-preview-img');
+  if (genBtn) genBtn.disabled = true;
+  if (importBtn) importBtn.disabled = true;
+  if (modelImg) modelImg.hidden = true;
+  if (empty) empty.hidden = true;
+  if (loading) loading.hidden = false;
+  if (loadingText) loadingText.textContent = '正在生成 3D 模型…';
+  try {
+    const res = await fetch(base + '/api/image-to-model/generate', {
+      method: 'POST',
+      headers: getAiAuthHeaders(),
+      body: JSON.stringify({ image: aiImageDataUrl, name: aiImageSourceName || 'AI图生花饽饽' })
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+    if (!res || !res.ok || !res.data || !res.data.glbUrl) {
+      throw new Error((res && res.message) || '模型生成失败，请重试');
+    }
+    aiGenerated = res.data;
+    const badge = document.getElementById('ai-model-badge');
+    if (badge) {
+      badge.hidden = false;
+      badge.textContent = aiGenerated.isPlaceholder ? '演示占位模型' : '模型已生成';
+      badge.classList.toggle('is-placeholder', !!aiGenerated.isPlaceholder);
+    }
+    if (loadingText) loadingText.textContent = '正在渲染模型预览…';
+    const thumb = await renderGlbThumbnailDataUrl(aiGenerated.glbUrl, 512);
+    if (thumb && modelImg) {
+      modelImg.src = thumb;
+      modelImg.hidden = false;
+      if (loading) loading.hidden = true;
+    } else {
+      if (loading) loading.hidden = true;
+      if (empty) empty.hidden = false;
+      setAiModelNotice('模型已生成，点「导入到案板」查看');
+    }
+    if (importBtn) importBtn.disabled = false;
+    setStatus('模型已生成，点击「导入到案板」放到工作台');
+  } catch (e) {
+    console.warn('[studio] 图片转模型失败', e);
+    if (loading) loading.hidden = true;
+    if (empty) empty.hidden = false;
+    setAiModelNotice((e && e.message) || '模型生成失败，请重试');
+    setStatus('图片转模型失败：' + ((e && e.message) || '请稍后重试'));
+  } finally {
+    aiImageBusy = false;
+    if (genBtn) genBtn.disabled = !aiImageDataUrl;
+  }
+}
+
+async function importAiModelToBoard() {
+  if (!aiGenerated || aiImageBusy) return;
+  const base = apiBase();
+  aiImageBusy = true;
+  const importBtn = document.getElementById('btn-ai-import-board');
+  const labelEl = importBtn && importBtn.querySelector('span');
+  if (labelEl) labelEl.textContent = '正在导入…';
+  if (importBtn) importBtn.disabled = true;
+  try {
+    let entry = {
+      id: aiGenerated.id,
+      name: aiGenerated.name || 'AI图生花饽饽',
+      desc: '',
+      enabled: true,
+      type: 'glb',
+      glbUrl: aiGenerated.glbUrl,
+      thumbnail: aiGenerated.sourceImageUrl || ''
+    };
+    if (base) {
+      const cat = MODEL_CATEGORIES.find(function (c) { return String(c.name || '').trim() === AI_IMAGE_CATEGORY_NAME; });
+      const res = await fetch(base + '/api/image-to-model/import', {
+        method: 'POST',
+        headers: getAiAuthHeaders(),
+        body: JSON.stringify(Object.assign({}, aiGenerated, { categoryId: cat ? cat.id : '' }))
+      }).then(function (r) { return r.json().catch(function () { return {}; }); });
+      if (res && res.ok && res.data && res.data.glbUrl) {
+        entry = {
+          id: res.data.id,
+          name: res.data.name,
+          desc: res.data.desc || '',
+          enabled: true,
+          type: 'glb',
+          glbUrl: res.data.glbUrl,
+          thumbnail: res.data.thumbnail || ''
+        };
+        if (res.data.savedToLibrary) {
+          mergeLibraryModels([entry]);
+          refreshModelLibrary();
+        }
+      } else {
+        console.warn('[studio] 生成模型入库跳过，直接导入案板', res);
+      }
+    }
+    closeAiImageDialog();
+    await addStudioModel(entry);
+    avatarGesture('nod');
+    if (humanPhase !== 'idle' && humanSpeechEl && !humanSpeechEl.hidden) {
+      humanSpeechEl.textContent = '「' + entry.name + '」已放到案板上。需要点评时选「点评数字版花饽饽」。';
+    }
+    if (isSheetLayout()) closeStudioSheet();
+  } catch (e) {
+    console.warn('[studio] 导入到案板失败', e);
+    setStatus('导入失败：' + ((e && e.message) || '请重试'));
+  } finally {
+    aiImageBusy = false;
+    if (labelEl) labelEl.textContent = '导入到案板';
+    if (importBtn) importBtn.disabled = !aiGenerated;
+  }
+}
+
+function setupAiImageDialog() {
+  if (!aiImageDialog) return;
+  const closeBtn = document.getElementById('ai-image-dialog-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeAiImageDialog);
+  aiImageDialog.addEventListener('click', function (e) {
+    if (e.target === aiImageDialog) closeAiImageDialog();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && aiImageDialog.classList.contains('is-open')) closeAiImageDialog();
+  });
+  const uploadBtn = document.getElementById('btn-ai-upload-local');
+  if (uploadBtn && aiImageFileInput) {
+    uploadBtn.addEventListener('click', function () { aiImageFileInput.click(); });
+    aiImageFileInput.addEventListener('change', async function (e) {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const dataUrl = await readAndCompressImageFile(file);
+        setAiImageData(dataUrl, file.name || 'AI图生花饽饽');
+      } catch (err) {
+        setStatus(err.message || '图片读取失败');
+        setAiImageNotice(err.message || '图片读取失败');
+      }
+    });
+  }
+  const photoBtn = document.getElementById('btn-ai-take-photo');
+  if (photoBtn) photoBtn.addEventListener('click', startAiCamera);
+  const cameraCancel = document.getElementById('btn-ai-camera-cancel');
+  if (cameraCancel) cameraCancel.addEventListener('click', stopAiCamera);
+  const cameraCapture = document.getElementById('btn-ai-camera-capture');
+  if (cameraCapture) cameraCapture.addEventListener('click', captureAiPhoto);
+  const genBtn = document.getElementById('btn-ai-generate-model');
+  if (genBtn) genBtn.addEventListener('click', generateAiModel);
+  const importBtn = document.getElementById('btn-ai-import-board');
+  if (importBtn) importBtn.addEventListener('click', importAiModelToBoard);
 }
 
 function createColorGroupElement(group) {
@@ -4920,6 +5267,7 @@ async function boot() {
   buildLoadedModelList();
   setupLibraryDrop();
   setupLibraryDialog();
+  setupAiImageDialog();
   setupHintCard();
   setupStudioSheet();
   const activeHuman = await loadActiveDigitalHuman();

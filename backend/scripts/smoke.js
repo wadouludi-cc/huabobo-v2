@@ -678,6 +678,40 @@ async function req(method, path, body, token) {
   }
   await req('DELETE', '/api/works/' + cwid, undefined, utoken);
 
+  // AI 图生模型：配置、生成占位 GLB、下载校验、导入到案板并入库
+  r = await req('GET', '/api/image-to-model/config');
+  check('image-to-model config 200', r.status === 200 && !!r.data.data && !!r.data.data.provider, r.data);
+
+  const tinyPng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+  r = await req('POST', '/api/image-to-model/generate', { image: tinyPng, name: 'CI图生花饽饽' });
+  check('image-to-model generate no token 401', r.status === 401, r);
+  r = await req('POST', '/api/image-to-model/generate', { image: tinyPng, name: 'CI图生花饽饽' }, utoken);
+  const gen = r.data && r.data.data;
+  check(
+    'image-to-model generate 200 + glbUrl + sourceImageUrl',
+    r.status === 200 && !!gen && /\.glb$/.test(gen.glbUrl || '') && !!(gen.sourceImageUrl || ''),
+    r.data
+  );
+  if (gen && gen.glbUrl) {
+    const glbRes = await fetch(gen.glbUrl);
+    const glbBuf = Buffer.from(await glbRes.arrayBuffer());
+    check('generated GLB downloadable + valid magic', glbRes.ok && glbBuf.slice(0, 4).toString('ascii') === 'glTF', {
+      status: glbRes.status,
+      bytes: glbBuf.length
+    });
+  }
+  r = await req('POST', '/api/image-to-model/import', gen || {}, utoken);
+  const imported = r.data && r.data.data;
+  check(
+    'image-to-model import 200 + board entry',
+    r.status === 200 && !!imported && imported.enabled === true && /\.glb$/.test(imported.glbUrl || ''),
+    r.data
+  );
+  if (imported && imported.savedToLibrary) {
+    await req('DELETE', '/api/admin/studio-models/' + imported.id, undefined, token);
+  }
+
   r = await req('DELETE', '/api/admin/studio-models/' + mid, undefined, token);
   check('model delete 200', r.status === 200, r);
   r = await req('DELETE', '/api/admin/studio-model-categories/' + cid, undefined, token);

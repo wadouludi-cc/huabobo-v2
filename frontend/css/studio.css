@@ -2703,3 +2703,243 @@
     transform: none;
   }
 }
+
+/* —— AI 图生模型弹窗 —— */
+.studio-dialog__panel--ai-image {
+  max-width: 520px;
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+}
+
+.studio-dialog__panel--ai-image .studio-dialog__head {
+  flex-shrink: 0;
+  padding-right: 56px;
+}
+
+.studio-dialog__panel--ai-image .studio-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 16px;
+}
+
+.studio-ai-image-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.studio-ai-image-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-ai-image-section--model {
+  padding-top: 14px;
+  border-top: 1px dashed var(--border, rgba(30, 77, 107, 0.18));
+}
+
+.studio-ai-image-section__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink, #141824);
+}
+
+.studio-ai-image-step {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary, #c41e3a);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.studio-ai-image-badge {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-light, #e8f1f6);
+  color: var(--accent, #1e4d6b);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.studio-ai-image-badge.is-placeholder {
+  background: #fff4e5;
+  color: #9a5b16;
+}
+
+.studio-ai-image-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.studio-ai-image-actions .studio-btn {
+  justify-content: center;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+}
+
+.studio-ai-image-preview {
+  position: relative;
+  width: 100%;
+  min-height: 168px;
+  max-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1.5px dashed var(--border, rgba(30, 77, 107, 0.22));
+  border-radius: 14px;
+  background: var(--bg, #f3f6fa);
+}
+
+.studio-ai-image-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+}
+
+.studio-ai-image-preview--model {
+  background: #f3ebe0;
+}
+
+.studio-ai-image-preview--model img {
+  width: 100%;
+  height: 220px;
+  object-fit: contain;
+}
+
+.studio-ai-image-preview__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 20px;
+  color: var(--ink-soft, #5c6378);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.studio-ai-image-preview__empty svg {
+  width: 26px;
+  height: 26px;
+  opacity: 0.55;
+}
+
+.studio-ai-image-camera {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #141824;
+}
+
+.studio-ai-image-camera video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.studio-ai-image-camera__frame {
+  position: absolute;
+  inset: 12%;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.studio-ai-image-camera__hint {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  color: #fff;
+  font-size: 0.78rem;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+.studio-ai-image-camera__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+}
+
+.studio-ai-image-generate .studio-btn__label,
+.studio-ai-image-generate span {
+  flex: 1;
+  text-align: center;
+}
+
+.studio-ai-image-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(243, 235, 224, 0.92);
+  color: var(--ink, #141824);
+  font-size: 0.84rem;
+}
+
+.studio-ai-image-spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid rgba(196, 30, 58, 0.2);
+  border-top-color: var(--primary, #c41e3a);
+  border-radius: 50%;
+  animation: studio-ai-spin 0.8s linear infinite;
+}
+
+@keyframes studio-ai-spin {
+  to { transform: rotate(360deg); }
+}
+
+.studio-ai-image-footer {
+  margin-top: 0;
+}
+
+.studio-ai-image-footer .studio-btn {
+  justify-content: center;
+}
+
+/* 保证 hidden 属性优先于上面的 display:flex/block */
+.studio-ai-image-preview img[hidden],
+.studio-ai-image-preview__empty[hidden],
+.studio-ai-image-loading[hidden],
+.studio-ai-image-badge[hidden],
+.studio-ai-image-camera[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  .studio-ai-image-actions {
+    grid-template-columns: 1fr;
+  }
+  .studio-ai-image-preview {
+    min-height: 140px;
+  }
+}

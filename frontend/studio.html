@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>面塑 DIY 工作台 — 指间塑</title>
   <link rel="stylesheet" href="css/style.css?v=20261129">
-  <link rel="stylesheet" href="css/studio.css?v=20261207p">
+  <link rel="stylesheet" href="css/studio.css?v=20261230b">
 </head>
 <body class="studio-page">
 
@@ -300,6 +300,86 @@
     </div>
   </div>
 
+  <div id="studio-ai-image-dialog" class="studio-dialog" aria-hidden="true">
+    <div class="studio-dialog__panel studio-dialog__panel--ai-image" role="dialog" aria-labelledby="ai-image-dialog-title">
+      <button type="button" id="ai-image-dialog-close" class="studio-dialog__close" aria-label="关闭">
+        <i data-lucide="x"></i>
+      </button>
+      <div class="studio-dialog__head">
+        <h3 id="ai-image-dialog-title" class="studio-dialog__title">AI图生模型</h3>
+        <p class="studio-dialog__desc">上传图片或现场拍照，生成 3D 花饽饽后导入案板</p>
+      </div>
+      <div class="studio-dialog__body studio-ai-image-body">
+        <div class="studio-ai-image-section">
+          <div class="studio-ai-image-section__head">
+            <span class="studio-ai-image-step">1</span>
+            <span>上传图片</span>
+          </div>
+          <div class="studio-ai-image-actions">
+            <button type="button" id="btn-ai-upload-local" class="studio-btn studio-btn--soft">
+              <i data-lucide="image-plus"></i>
+              <span>上传本地图片</span>
+            </button>
+            <button type="button" id="btn-ai-take-photo" class="studio-btn studio-btn--soft">
+              <i data-lucide="camera"></i>
+              <span>现场拍照</span>
+            </button>
+            <input type="file" id="ai-image-file" accept="image/png,image/jpeg,image/webp" hidden>
+          </div>
+          <div id="ai-image-preview" class="studio-ai-image-preview">
+            <img id="ai-image-preview-img" alt="待生成图片" hidden>
+            <p id="ai-image-preview-empty" class="studio-ai-image-preview__empty">
+              <i data-lucide="image"></i>
+              <span>上传本地图片或现场拍照后在此预览</span>
+            </p>
+          </div>
+          <div id="ai-image-camera" class="studio-ai-image-camera" hidden>
+            <video id="ai-image-camera-video" playsinline webkit-playsinline muted autoplay></video>
+            <div class="studio-ai-image-camera__frame" aria-hidden="true"></div>
+            <p class="studio-ai-image-camera__hint">对准花饽饽，点「拍照」定格</p>
+            <div class="studio-ai-image-camera__bar">
+              <button type="button" id="btn-ai-camera-cancel" class="studio-btn studio-btn--ghost">取消</button>
+              <button type="button" id="btn-ai-camera-capture" class="studio-btn studio-btn--primary">
+                <i data-lucide="camera"></i>
+                <span>拍照</span>
+              </button>
+            </div>
+          </div>
+          <button type="button" id="btn-ai-generate-model" class="studio-btn studio-btn--accent studio-btn--block studio-ai-image-generate" disabled>
+            <i data-lucide="sparkles"></i>
+            <span>图片转模型</span>
+          </button>
+        </div>
+
+        <div class="studio-ai-image-section studio-ai-image-section--model">
+          <div class="studio-ai-image-section__head">
+            <span class="studio-ai-image-step">2</span>
+            <span>生成 3D 模型</span>
+            <span id="ai-model-badge" class="studio-ai-image-badge" hidden></span>
+          </div>
+          <div id="ai-model-preview" class="studio-ai-image-preview studio-ai-image-preview--model">
+            <img id="ai-model-preview-img" alt="生成的 3D 模型预览" hidden>
+            <div id="ai-model-preview-empty" class="studio-ai-image-preview__empty">
+              <i data-lucide="box"></i>
+              <span>点击「图片转模型」后在此预览</span>
+            </div>
+            <div id="ai-model-loading" class="studio-ai-image-loading" hidden>
+              <span class="studio-ai-image-spinner" aria-hidden="true"></span>
+              <span id="ai-model-loading-text">正在生成 3D 模型…</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-dialog__actions studio-ai-image-footer">
+          <button type="button" id="btn-ai-import-board" class="studio-btn studio-btn--primary studio-btn--block" disabled>
+            <i data-lucide="download"></i>
+            <span>导入到案板</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="studio-share-dialog" class="studio-dialog" aria-hidden="true">
     <div class="studio-dialog__panel studio-dialog__panel--wide" role="dialog" aria-labelledby="share-dialog-title">
       <button type="button" id="share-cancel-top" class="studio-dialog__close" aria-label="关闭">
@@ -408,7 +488,7 @@
       function loadStudio() {
         var s = document.createElement('script');
         s.type = 'module';
-        s.src = 'js/studio.js?v=20261213a';
+        s.src = 'js/studio.js?v=20261230a';
         document.body.appendChild(s);
       }
       loadStudio();

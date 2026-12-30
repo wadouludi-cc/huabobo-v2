@@ -15,7 +15,9 @@ const UPLOAD_SUBDIRS = [
   'models/thumbs',
   'digital-humans',
   'digital-humans/backgrounds',
-  'digital-humans/thumbs'
+  'digital-humans/thumbs',
+  'image-to-model/sources',
+  'image-to-model/models'
 ];
 
 function ensureUploadDirs(uploadDir) {
