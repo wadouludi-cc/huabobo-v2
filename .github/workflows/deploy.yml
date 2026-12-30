@@ -16,7 +16,7 @@ jobs:
   deploy:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment: production
     env:
       # 固定部署到新服务器，避免 production 环境 secrets 仍指向旧站
@@ -130,3 +130,13 @@ jobs:
             -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
             "$SSH_USER@$SSH_HOST" \
             "cd '$DEPLOY_DIR' && SKIP_FETCH=1 bash scripts/deploy-server.sh '$SHA'"
+
+      - name: dump server logs on failure
+        if: failure()
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -p "$PORT" \
+            -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$SSH_USER@$SSH_HOST" \
+            "cd '$DEPLOY_DIR' && echo '--- docker compose ps ---' && docker compose ps; echo '--- backend logs ---'; docker compose logs --tail=100 backend; echo '--- web logs ---'; docker compose logs --tail=40 web; echo '--- deploy state ---'; ls -la .deploy-state 2>/dev/null; cat .deploy-state/sha 2>/dev/null; echo '--- docker processes ---'; ps aux | grep -E 'docker|compose|buildx' | grep -v grep | head -20" || true

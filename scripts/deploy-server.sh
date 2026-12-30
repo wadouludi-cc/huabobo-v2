@@ -24,6 +24,19 @@ PREV_SHA_FILE="$STATE_DIR/sha"
 BACKEND_HASH_FILE="$STATE_DIR/backend-hash"
 mkdir -p "$STATE_DIR"
 
+log() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
+
+# 给可能卡住的命令套超时（优先 GNU timeout），避免把整个 Actions job 拖到 20 分钟上限
+run_limited() {
+  local secs="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout -k 10 "$secs" "$@"
+  else
+    "$@"
+  fi
+}
+
 sha256_stdin() {
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum | awk '{print $1}'
@@ -87,16 +100,33 @@ PREV_SHA="$(cat "$PREV_SHA_FILE" 2>/dev/null || git rev-parse HEAD 2>/dev/null |
 PREV_BACKEND_HASH="$(cat "$BACKEND_HASH_FILE" 2>/dev/null || true)"
 echo "== deploy ${PREV_SHA} -> ${TARGET_SHA} (mode: $([ "$MODE" = "1" ] && echo rsync || echo git)) =="
 
+ROLLED_BACK=0
+BUILD_COMPLETED=0
+
 rollback() {
-  echo "!! 发布失败，回滚到 ${PREV_SHA}" >&2
+  [ "$ROLLED_BACK" = "1" ] && return 0
+  ROLLED_BACK=1
+  log "!! 发布失败，回滚到 ${PREV_SHA}" >&2
   if [ -d "$PREV_DIR" ] && [ -n "$(ls -A "$PREV_DIR" 2>/dev/null)" ]; then
     # 用最近一次成功发布的快照覆盖回旧源码（不动 .env / backups / uploads / models / images）
     tar cf - -C "$PREV_DIR" . 2>/dev/null | tar xf - -C "$PWD" 2>/dev/null || true
   elif [ "$MODE" != "1" ] && [ "$PREV_SHA" != "unknown" ] && git cat-file -e "${PREV_SHA}^{commit}" 2>/dev/null; then
     git reset --hard "$PREV_SHA" >/dev/null 2>&1 || true
   fi
-  docker compose up -d --build >/dev/null 2>&1 || true
+  if [ "$BUILD_COMPLETED" = "1" ]; then
+    # 新镜像已构建过，用恢复后的旧源码重新构建
+    run_limited 360 docker compose up -d --build >/dev/null 2>&1 || true
+  else
+    # 构建未完成时旧镜像仍在，先直接拉起旧镜像；失败再尝试重建
+    run_limited 120 docker compose up -d --no-build >/dev/null 2>&1 || run_limited 360 docker compose up -d --build >/dev/null 2>&1 || true
+  fi
+  docker compose ps 2>/dev/null || true
   docker compose logs --tail=200 backend web 2>/dev/null || true
+}
+fail() {
+  log "$*" >&2
+  rollback
+  exit 1
 }
 trap 'rollback' ERR
 
@@ -105,10 +135,11 @@ if [ ! -d "$PREV_DIR" ] || [ -z "$(ls -A "$PREV_DIR" 2>/dev/null)" ]; then
   snapshot_code
 fi
 
-# 备份（尽力而为：失败只告警，不阻断发布）
+# 备份（尽力而为：失败只告警，不阻断发布；90 秒超时，避免数据库异常时卡死）
 mkdir -p backups
 BACKUP_FILE="backups/pg-$(date +%Y%m%d-%H%M%S).sql.gz"
-if docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-mydb}" "${POSTGRES_DB:-mydb}" 2>/dev/null | gzip > "$BACKUP_FILE"; then
+log "备份数据库..."
+if run_limited 90 docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-mydb}" "${POSTGRES_DB:-mydb}" 2>/dev/null | gzip > "$BACKUP_FILE"; then
   echo "db backup ok: $BACKUP_FILE"
 else
   echo "warn: 数据库备份失败（服务可能正在重启），继续发布" >&2
@@ -170,7 +201,8 @@ else
 fi
 
 # 先停 web，避免旧容器还没释放 80/443 时新容器 bind 失败
-docker compose stop web >/dev/null 2>&1 || true
+log "停止 web 容器..."
+run_limited 60 docker compose stop web >/dev/null 2>&1 || true
 
 # 后端代码没变就不重建镜像（国内 apt 源很慢），只重启容器让 bind mount 的前端生效
 CUR_BACKEND_HASH="$(backend_hash)"
@@ -187,29 +219,43 @@ elif [ "$MODE" != "1" ] && [ "$PREV_SHA" != "unknown" ]; then
   esac
 fi
 if [ "$backend_changed" = "1" ]; then
-  echo "backend changed, rebuilding image"
-  docker compose up -d --build
+  log "backend changed, building image (timeout 600s) ..."
+  if ! run_limited 600 docker compose build backend; then
+    fail "后端镜像构建失败或超时（600s）"
+  fi
+  BUILD_COMPLETED=1
+  log "image built, starting containers (timeout 240s) ..."
+  if ! run_limited 240 docker compose up -d --no-build; then
+    docker compose ps || true
+    docker compose logs --tail=80 backend web || true
+    fail "容器启动失败或超时（240s）"
+  fi
 else
-  echo "backend unchanged, reuse existing image"
-  docker compose up -d
+  log "backend unchanged, reuse existing image"
+  if ! run_limited 120 docker compose up -d; then
+    docker compose ps || true
+    docker compose logs --tail=80 backend web || true
+    fail "容器启动失败或超时（120s）"
+  fi
 fi
 docker compose ps
 
 # 健康门禁：后端 db:connected + 前端 200
-echo "waiting for https://${DOMAIN}/api/health ..."
+log "waiting for https://${DOMAIN}/api/health ..."
 ok=0
 for _ in $(seq 1 36); do
-  if curl -fsS "https://${DOMAIN}/api/health" 2>/dev/null | grep -q '"db":"connected"'; then ok=1; break; fi
+  if curl -m 10 -fsS "https://${DOMAIN}/api/health" 2>/dev/null | grep -q '"db":"connected"'; then ok=1; break; fi
   sleep 5
 done
 if [ "$ok" != "1" ]; then
-  echo "健康检查失败" >&2
-  curl -sk "https://${DOMAIN}/api/health" || true
-  exit 1
+  curl -m 10 -sk "https://${DOMAIN}/api/health" || true
+  docker compose ps || true
+  docker compose logs --tail=80 backend web || true
+  fail "健康检查失败"
 fi
-curl -fsS -o /dev/null "https://${DOMAIN}/"
+curl -m 15 -fsS -o /dev/null "https://${DOMAIN}/"
 echo "FRONTEND 200 ok"
-curl -fsS "https://${DOMAIN}/api/health"
+curl -m 15 -fsS "https://${DOMAIN}/api/health"
 
 # 刷新「最近成功版本」快照供失败回滚，再记录本次提交与后端指纹供下次增量判断
 snapshot_code
