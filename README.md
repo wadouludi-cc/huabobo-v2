@@ -60,9 +60,9 @@ docker compose ps               # 三个容器都 Up 才算正常
 
 **全自动发布（push main 直发生产，无 staging）**
 
-`CI` 全绿后 `Deploy` 自动 `SSH` 上服务器执行 `scripts/deploy-server.sh`：
-拉取 `main` → 备份数据库到 `backups/` → 刷新前端 `?v` 缓存键 → `compose up -d --build` →
-轮询 `https://你的域名/api/health`（`db:"connected"` 才算成），失败自动回滚到上一个提交。
+`CI` 全绿后 `Deploy` 自动同步代码到服务器并执行 `scripts/deploy-server.sh`：
+rsync 增量同步（按内容校验，只传变更文件，不传 `.git` 与运行数据）→ 备份数据库到 `backups/` → 刷新前端 `?v` 缓存键 → `compose up -d --build` →
+轮询 `https://你的域名/api/health`（`db:"connected"` 才算成），失败自动回滚到上次成功版本（`.deploy-state/prev`）。
 
 ```bash
 # 服务器一次性准备（已有仓库 + .env 的机器）

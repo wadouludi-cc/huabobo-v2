@@ -58,23 +58,75 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_KEY }}
 
+      - name: ensure rsync on server
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -p "$PORT" \
+            -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$SSH_USER@$SSH_HOST" \
+            'if ! command -v rsync >/dev/null 2>&1; then
+               export DEBIAN_FRONTEND=noninteractive
+               apt-get -o DPkg::Lock::Timeout=60 update -qq && apt-get -o DPkg::Lock::Timeout=60 install -y -qq rsync
+             fi
+             rsync --version | head -n 1'
+
+      - name: snapshot current code on server
+        run: |
+          PORT="${SSH_PORT:-22}"
+          ssh -p "$PORT" \
+            -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$SSH_USER@$SSH_HOST" "DEPLOY_DIR='$DEPLOY_DIR' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$DEPLOY_DIR"
+          mkdir -p .deploy-state/prev
+          # 还没有成功快照时，先把当前（旧）代码存一份，供本次发布失败时回滚
+          if [ -z "$(ls -A .deploy-state/prev 2>/dev/null)" ]; then
+            tar cf - \
+              --exclude='./.git' --exclude='./.env' --exclude='./backups' \
+              --exclude='./.deploy-state' --exclude='./node_modules' \
+              --exclude='./backend/uploads' --exclude='./frontend/models' \
+              --exclude='./frontend/images' --exclude='./e2e' \
+              --exclude='./scripts/deploy-server.sh' \
+              . | tar xf - -C .deploy-state/prev
+          fi
+          REMOTE
+
       - name: sync code to server
         run: |
           PORT="${SSH_PORT:-22}"
-          # 国内服务器 git fetch GitHub 经常卡住，改由 Actions 直接把代码传过去
-          # 保留服务器上的 .env / backups / .git/config，避免覆盖配置和远端设置
-          tar czf /tmp/huabobo-code.tgz \
-            --exclude='./.env' \
-            --exclude='./backups' \
-            --exclude='./node_modules' \
-            --exclude='./.git/config' \
-            .
-          ssh -p "$PORT" -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
-            "cd '$DEPLOY_DIR' && tar xzf -" < /tmp/huabobo-code.tgz
+          SSH_OPTS="-p $PORT -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
+          # 国内服务器 git fetch GitHub 经常卡住，改由 Actions 增量同步源码：
+          # -c 按文件内容校验（checkout 会刷新所有文件 mtime，不能靠时间戳判断变更），
+          # 未改动的 87MB 模型 / 24MB 图片不会重传；不再传 .git（服务器发布校验改用 .deploy-state）。
+          # 保留服务器上的 .env / backups / uploads / .deploy-state / 手动上传目录。
+          rsync -azc --stats --timeout=120 \
+            --exclude='.git/' \
+            --exclude='/.env' \
+            --exclude='/backups/' \
+            --exclude='node_modules/' \
+            --exclude='/backend/uploads/' \
+            --exclude='/e2e/' \
+            --exclude='/.workbuddy/' \
+            --exclude='/.deploy-state/' \
+            --exclude='/assets/model-library/' \
+            --exclude='/migrate/' \
+            --exclude='*.db' \
+            --exclude='*.db-wal' \
+            --exclude='*.db-shm' \
+            --exclude='*.log' \
+            --exclude='.DS_Store' \
+            --exclude='__MACOSX/' \
+            -e "ssh $SSH_OPTS" \
+            ./ "$SSH_USER@$SSH_HOST:$DEPLOY_DIR/"
 
       - name: run deploy script on server
         run: |
           PORT="${SSH_PORT:-22}"
           SHA="${{ github.event.workflow_run.head_sha }}"
-          ssh -p "$PORT" -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
+          ssh -p "$PORT" \
+            -o StrictHostKeyChecking=accept-new -o BatchMode=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$SSH_USER@$SSH_HOST" \
             "cd '$DEPLOY_DIR' && SKIP_FETCH=1 bash scripts/deploy-server.sh '$SHA'"
