@@ -36,6 +36,13 @@
       "when": 1798594894748,
       "tag": "0004_ai_image_model_history",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798617128725,
+      "tag": "0005_ai_text_model_history",
+      "breakpoints": true
     }
   ]
 }

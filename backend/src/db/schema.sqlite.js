@@ -289,8 +289,26 @@ const aiImageModels = sqliteTable(
   (t) => [index('ai_image_models_user_created_idx').on(t.userId, t.createdAt)]
 );
 
+/** AI 文字生模型历史：按用户隔离，保存每次输入的文字描述与生成的 GLB，供随时再次调用 */
+const aiTextModels = sqliteTable(
+  'ai_text_models',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    prompt: text('prompt').notNull().default(''),
+    name: text('name').notNull().default('AI文生花饽饽'),
+    glbUrl: text('glb_url').notNull(),
+    provider: text('provider').notNull().default('placeholder'),
+    isPlaceholder: integer('is_placeholder', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at', { mode: 'number' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'number' }).notNull()
+  },
+  (t) => [index('ai_text_models_user_created_idx').on(t.userId, t.createdAt)]
+);
+
 module.exports = {
   aiImageModels,
+  aiTextModels,
   users,
   works,
   comments,

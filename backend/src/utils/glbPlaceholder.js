@@ -165,10 +165,10 @@ function createPlaceholderGlb(opts) {
   ];
 
   const gltf = {
-    asset: { version: '2.0', generator: 'zhijiansu-image-to-model-placeholder' },
+    asset: { version: '2.0', generator: opts.generator || 'zhijiansu-image-to-model-placeholder' },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: [{ name: 'AI图生占位花饽饽', mesh: 0 }],
+    nodes: [{ name: opts.nodeName || 'AI图生占位花饽饽', mesh: 0 }],
     meshes: [
       {
         name: 'DoughPlaceholder',

@@ -3055,6 +3055,61 @@
   opacity: 0.55;
 }
 
+.studio-ai-text-prompt-wrap {
+  position: relative;
+}
+
+.studio-ai-text-prompt {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  padding: 12px 14px 26px;
+  border: 1.5px solid var(--border, rgba(30, 77, 107, 0.22));
+  border-radius: 14px;
+  background: var(--bg, #f3f6fa);
+  color: var(--ink, #141824);
+  font: inherit;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+}
+
+.studio-ai-text-prompt:focus {
+  border-color: var(--primary, #c41e3a);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(196, 30, 58, 0.12);
+}
+
+.studio-ai-text-prompt::placeholder {
+  color: var(--ink-soft, #5c6378);
+  opacity: 0.8;
+}
+
+.studio-ai-text-prompt__count {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  color: var(--ink-soft, #5c6378);
+  font-size: 0.68rem;
+  pointer-events: none;
+}
+
+.studio-ai-history-card__prompt {
+  margin: 0 0 3px;
+  color: var(--ink, #141824);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
 .studio-ai-image-footer {
   margin-top: 0;
 }

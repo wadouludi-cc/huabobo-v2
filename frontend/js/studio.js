@@ -131,6 +131,19 @@ const aiImageFileInput = document.getElementById('ai-image-file');
 const aiImageCamera = document.getElementById('ai-image-camera');
 const aiImageCameraVideo = document.getElementById('ai-image-camera-video');
 
+/** AI 文字生模型弹窗状态（库里分类名可能是 AI文生模型 或 AI文字生模型） */
+const AI_TEXT_CATEGORY_NAMES = ['AI文字生模型', 'AI文生模型'];
+let aiTextGenerated = null;
+let aiTextBusy = false;
+let aiTextHistory = [];
+let aiTextHistoryLoading = false;
+const aiTextDialog = document.getElementById('studio-ai-text-dialog');
+const aiTextPromptInput = document.getElementById('ai-text-prompt');
+
+function isAiTextCategoryName(name) {
+  return AI_TEXT_CATEGORY_NAMES.indexOf(String(name || '').trim()) >= 0;
+}
+
 const viewport = document.getElementById('studio-viewport');
 const canvas = document.getElementById('studio-canvas');
 const arVideo = document.getElementById('studio-ar-video');
@@ -1326,7 +1339,9 @@ function buildCategoryList() {
     btn.dataset.categoryId = c.id;
     btn.textContent = c.name;
     btn.addEventListener('click', function () {
-      if (String(c.name || '').trim() === AI_IMAGE_CATEGORY_NAME) openAiImageDialog();
+      const cname = String(c.name || '').trim();
+      if (cname === AI_IMAGE_CATEGORY_NAME) openAiImageDialog();
+      else if (isAiTextCategoryName(cname)) openAiTextDialog();
       else openLibraryDialog(c);
     });
     list.appendChild(btn);
@@ -1889,6 +1904,406 @@ function setupAiImageDialog() {
   if (genBtn) genBtn.addEventListener('click', generateAiModel);
   const importBtn = document.getElementById('btn-ai-import-board');
   if (importBtn) importBtn.addEventListener('click', importAiModelToBoard);
+}
+
+/* —— AI 文字生模型弹窗 —— */
+
+function setAiTextModelNotice(msg) {
+  const empty = document.getElementById('ai-text-model-preview-empty');
+  if (!empty) return;
+  empty.innerHTML = '<i data-lucide="box"></i><span></span>';
+  const span = empty.querySelector('span');
+  if (span) span.textContent = msg || '点击「文字转模型」后在此预览';
+  refreshLucide();
+}
+
+function resetAiTextModelPreview() {
+  const img = document.getElementById('ai-text-model-preview-img');
+  const empty = document.getElementById('ai-text-model-preview-empty');
+  const loading = document.getElementById('ai-text-model-loading');
+  const badge = document.getElementById('ai-text-model-badge');
+  if (img) { img.removeAttribute('src'); img.hidden = true; }
+  if (empty) empty.hidden = false;
+  if (loading) loading.hidden = true;
+  if (badge) badge.hidden = true;
+  const importBtn = document.getElementById('btn-ai-text-import-board');
+  if (importBtn) importBtn.disabled = true;
+  setAiTextModelNotice('点击「文字转模型」后在此预览');
+}
+
+function updateAiTextPromptState() {
+  const prompt = aiTextPromptInput ? String(aiTextPromptInput.value || '').trim() : '';
+  const countEl = document.getElementById('ai-text-prompt-count');
+  if (countEl) countEl.textContent = prompt.length + '/500';
+  const genBtn = document.getElementById('btn-ai-text-generate');
+  if (genBtn) genBtn.disabled = !prompt || aiTextBusy;
+}
+
+function openAiTextDialog() {
+  aiTextGenerated = null;
+  aiTextBusy = false;
+  resetAiTextModelPreview();
+  if (aiTextPromptInput) aiTextPromptInput.value = '';
+  updateAiTextPromptState();
+  if (aiTextDialog) {
+    aiTextDialog.classList.add('is-open');
+    aiTextDialog.setAttribute('aria-hidden', 'false');
+  }
+  refreshLucide();
+  loadAiTextHistory();
+}
+
+function closeAiTextDialog() {
+  aiTextBusy = false;
+  const loading = document.getElementById('ai-text-model-loading');
+  if (loading) loading.hidden = true;
+  if (aiTextDialog) {
+    aiTextDialog.classList.remove('is-open');
+    aiTextDialog.setAttribute('aria-hidden', 'true');
+  }
+  updateAiTextPromptState();
+}
+
+async function generateAiTextModel() {
+  const prompt = aiTextPromptInput ? String(aiTextPromptInput.value || '').trim() : '';
+  if (!prompt || aiTextBusy) return;
+  const base = apiBase();
+  if (!base) { setStatus('未连接后端服务'); return; }
+  aiTextBusy = true;
+  const genBtn = document.getElementById('btn-ai-text-generate');
+  const importBtn = document.getElementById('btn-ai-text-import-board');
+  const loading = document.getElementById('ai-text-model-loading');
+  const loadingText = document.getElementById('ai-text-model-loading-text');
+  const empty = document.getElementById('ai-text-model-preview-empty');
+  const modelImg = document.getElementById('ai-text-model-preview-img');
+  if (genBtn) genBtn.disabled = true;
+  if (importBtn) importBtn.disabled = true;
+  if (modelImg) modelImg.hidden = true;
+  if (empty) empty.hidden = true;
+  if (loading) loading.hidden = false;
+  if (loadingText) loadingText.textContent = '正在生成 3D 模型…';
+  try {
+    const res = await fetch(base + '/api/text-to-model/generate', {
+      method: 'POST',
+      headers: getAiAuthHeaders(),
+      body: JSON.stringify({ prompt: prompt })
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+    if (!res || !res.ok || !res.data || !res.data.glbUrl) {
+      throw new Error((res && res.message) || '模型生成失败，请重试');
+    }
+    aiTextGenerated = res.data;
+    const badge = document.getElementById('ai-text-model-badge');
+    if (badge) {
+      badge.hidden = false;
+      badge.textContent = aiTextGenerated.isPlaceholder ? '演示占位模型' : '模型已生成';
+      badge.classList.toggle('is-placeholder', !!aiTextGenerated.isPlaceholder);
+    }
+    if (loadingText) loadingText.textContent = '正在渲染模型预览…';
+    const thumb = await renderGlbThumbnailDataUrl(aiTextGenerated.glbUrl, 512);
+    if (thumb && modelImg) {
+      modelImg.src = thumb;
+      modelImg.hidden = false;
+      if (loading) loading.hidden = true;
+    } else {
+      if (loading) loading.hidden = true;
+      if (empty) empty.hidden = false;
+      setAiTextModelNotice('模型已生成，点「导入到案板」查看');
+    }
+    if (importBtn) importBtn.disabled = false;
+    setStatus('模型已生成，点击「导入到案板」放到工作台');
+    loadAiTextHistory();
+  } catch (e) {
+    console.warn('[studio] 文字转模型失败', e);
+    if (loading) loading.hidden = true;
+    if (empty) empty.hidden = false;
+    setAiTextModelNotice((e && e.message) || '模型生成失败，请重试');
+    setStatus('文字转模型失败：' + ((e && e.message) || '请稍后重试'));
+  } finally {
+    aiTextBusy = false;
+    updateAiTextPromptState();
+  }
+}
+
+async function importAiTextModelToBoard(source) {
+  const target = source || aiTextGenerated;
+  if (!target || aiTextBusy) return;
+  const base = apiBase();
+  aiTextBusy = true;
+  const importBtn = document.getElementById('btn-ai-text-import-board');
+  const labelEl = importBtn && importBtn.querySelector('span');
+  if (labelEl) labelEl.textContent = '正在导入…';
+  if (importBtn) importBtn.disabled = true;
+  try {
+    let entry = {
+      id: target.id,
+      name: target.name || 'AI文生花饽饽',
+      desc: '',
+      enabled: true,
+      type: 'glb',
+      glbUrl: target.glbUrl,
+      thumbnail: ''
+    };
+    if (base) {
+      const cat = MODEL_CATEGORIES.find(function (c) { return isAiTextCategoryName(c.name); });
+      const res = await fetch(base + '/api/text-to-model/import', {
+        method: 'POST',
+        headers: getAiAuthHeaders(),
+        body: JSON.stringify(Object.assign({}, target, { categoryId: cat ? cat.id : '' }))
+      }).then(function (r) { return r.json().catch(function () { return {}; }); });
+      if (res && res.ok && res.data && res.data.glbUrl) {
+        entry = {
+          id: res.data.id,
+          name: res.data.name,
+          desc: res.data.desc || '',
+          enabled: true,
+          type: 'glb',
+          glbUrl: res.data.glbUrl,
+          thumbnail: res.data.thumbnail || ''
+        };
+        if (res.data.savedToLibrary) {
+          mergeLibraryModels([entry]);
+          refreshModelLibrary();
+        }
+      } else {
+        console.warn('[studio] 文字生成模型入库跳过，直接导入案板', res);
+      }
+    }
+    closeAiTextDialog();
+    await addStudioModel(entry);
+    avatarGesture('nod');
+    if (humanPhase !== 'idle' && humanSpeechEl && !humanSpeechEl.hidden) {
+      humanSpeechEl.textContent = '「' + entry.name + '」已放到案板上。需要点评时选「点评数字版花饽饽」。';
+    }
+    if (isSheetLayout()) closeStudioSheet();
+  } catch (e) {
+    console.warn('[studio] 导入到案板失败', e);
+    setStatus('导入失败：' + ((e && e.message) || '请重试'));
+  } finally {
+    aiTextBusy = false;
+    if (labelEl) labelEl.textContent = '导入到案板';
+    if (importBtn) importBtn.disabled = !aiTextGenerated;
+    updateAiTextPromptState();
+  }
+}
+
+function setAiTextHistoryNotice(msg) {
+  const empty = document.getElementById('ai-text-history-empty');
+  if (!empty) return;
+  const span = empty.querySelector('span');
+  if (span) span.textContent = msg || '还没有生成记录，输入文字生成后会自动保存在这里';
+  empty.hidden = false;
+}
+
+function renderAiTextHistory() {
+  const listEl = document.getElementById('ai-text-history-list');
+  const emptyEl = document.getElementById('ai-text-history-empty');
+  const loadingEl = document.getElementById('ai-text-history-loading');
+  const countEl = document.getElementById('ai-text-history-count');
+  if (!listEl) return;
+  if (loadingEl) loadingEl.hidden = !aiTextHistoryLoading;
+  if (countEl) {
+    countEl.hidden = aiTextHistory.length === 0;
+    countEl.textContent = aiTextHistory.length + ' 条';
+  }
+  listEl.innerHTML = '';
+  if (!aiTextHistory.length) {
+    listEl.hidden = true;
+    if (emptyEl) emptyEl.hidden = aiTextHistoryLoading;
+    return;
+  }
+  listEl.hidden = false;
+  if (emptyEl) emptyEl.hidden = true;
+
+  aiTextHistory.forEach(function (item) {
+    const card = document.createElement('div');
+    card.className = 'studio-ai-history-card' + (aiTextGenerated && aiTextGenerated.id === item.id ? ' is-active' : '');
+    card.dataset.historyId = item.id;
+
+    const top = document.createElement('div');
+    top.className = 'studio-ai-history-card__top';
+    const thumb = document.createElement('div');
+    thumb.className = 'studio-ai-history-card__thumb studio-ai-history-card__thumb--empty';
+    thumb.innerHTML = '<i data-lucide="type"></i>';
+    top.appendChild(thumb);
+
+    const meta = document.createElement('div');
+    meta.className = 'studio-ai-history-card__meta';
+    const promptEl = document.createElement('p');
+    promptEl.className = 'studio-ai-history-card__prompt';
+    promptEl.textContent = item.prompt || item.name || 'AI文生花饽饽';
+    promptEl.title = promptEl.textContent;
+    const time = document.createElement('p');
+    time.className = 'studio-ai-history-card__time';
+    time.textContent = formatAiHistoryTime(item.createdAt);
+    meta.appendChild(promptEl);
+    meta.appendChild(time);
+    top.appendChild(meta);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'studio-ai-history-card__del';
+    delBtn.title = '删除这条记录';
+    delBtn.setAttribute('aria-label', '删除历史记录');
+    delBtn.innerHTML = '<i data-lucide="trash-2"></i>';
+    delBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      deleteAiTextHistoryItem(item);
+    });
+    top.appendChild(delBtn);
+    card.appendChild(top);
+
+    const actions = document.createElement('div');
+    actions.className = 'studio-ai-history-card__actions';
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'studio-btn studio-btn--soft';
+    loadBtn.innerHTML = '<span>载入预览</span>';
+    loadBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      loadAiTextHistoryModel(item);
+    });
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.className = 'studio-btn studio-btn--primary';
+    importBtn.innerHTML = '<span>导入案板</span>';
+    importBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      importAiTextModelToBoard(item);
+    });
+    actions.appendChild(loadBtn);
+    actions.appendChild(importBtn);
+    card.appendChild(actions);
+
+    card.addEventListener('click', function () { loadAiTextHistoryModel(item); });
+    listEl.appendChild(card);
+  });
+  refreshLucide();
+}
+
+async function loadAiTextHistory() {
+  const base = apiBase();
+  if (!base) {
+    aiTextHistory = [];
+    setAiTextHistoryNotice('未连接后端服务，暂无法查看历史记录');
+    renderAiTextHistory();
+    return;
+  }
+  if (aiTextHistoryLoading) return;
+  aiTextHistoryLoading = true;
+  renderAiTextHistory();
+  try {
+    const res = await fetch(base + '/api/text-to-model/history?limit=30', {
+      headers: getAiAuthHeaders()
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+    if (!res || !res.ok || !Array.isArray(res.data)) {
+      aiTextHistory = [];
+      if (res && res.status === 401) {
+        setAiTextHistoryNotice('登录后即可查看并再次调用自己生成过的模型');
+      } else {
+        setAiTextHistoryNotice((res && res.message) || '历史记录加载失败，请稍后重试');
+      }
+      return;
+    }
+    aiTextHistory = res.data;
+    setAiTextHistoryNotice('还没有生成记录，输入文字生成后会自动保存在这里');
+  } catch (e) {
+    console.warn('[studio] 加载文生模型历史失败', e);
+    setAiTextHistoryNotice('历史记录加载失败，请稍后重试');
+  } finally {
+    aiTextHistoryLoading = false;
+    renderAiTextHistory();
+  }
+}
+
+async function loadAiTextHistoryModel(item) {
+  if (!item || aiTextBusy) return;
+  aiTextGenerated = item;
+  aiTextBusy = true;
+  const modelImg = document.getElementById('ai-text-model-preview-img');
+  const empty = document.getElementById('ai-text-model-preview-empty');
+  const loading = document.getElementById('ai-text-model-loading');
+  const loadingText = document.getElementById('ai-text-model-loading-text');
+  const badge = document.getElementById('ai-text-model-badge');
+  const importBtn = document.getElementById('btn-ai-text-import-board');
+  if (modelImg) { modelImg.removeAttribute('src'); modelImg.hidden = true; }
+  if (empty) empty.hidden = true;
+  if (loading) loading.hidden = false;
+  if (loadingText) loadingText.textContent = '正在载入历史模型…';
+  if (importBtn) importBtn.disabled = true;
+  if (badge) {
+    badge.hidden = false;
+    badge.textContent = item.isPlaceholder ? '演示占位模型' : '模型已生成';
+    badge.classList.toggle('is-placeholder', !!item.isPlaceholder);
+  }
+  renderAiTextHistory();
+  try {
+    const thumb = await renderGlbThumbnailDataUrl(item.glbUrl, 512);
+    if (thumb && modelImg) {
+      modelImg.src = thumb;
+      modelImg.hidden = false;
+    } else {
+      if (empty) empty.hidden = false;
+      setAiTextModelNotice('历史模型已载入，点「导入到案板」查看');
+    }
+    setStatus('已载入历史模型「' + (item.name || 'AI文生花饽饽') + '」');
+    const preview = document.getElementById('ai-text-model-preview');
+    if (preview && preview.scrollIntoView) preview.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } finally {
+    aiTextBusy = false;
+    if (loading) loading.hidden = true;
+    if (importBtn) importBtn.disabled = !aiTextGenerated;
+    updateAiTextPromptState();
+  }
+}
+
+async function deleteAiTextHistoryItem(item) {
+  const base = apiBase();
+  if (!base || aiTextBusy) return;
+  try {
+    const res = await fetch(base + '/api/text-to-model/history/' + encodeURIComponent(item.id), {
+      method: 'DELETE',
+      headers: getAiAuthHeaders()
+    }).then(function (r) { return r.json().catch(function () { return {}; }); });
+    if (!res || !res.ok) {
+      setStatus('删除历史记录失败：' + ((res && res.message) || '请重试'));
+      return;
+    }
+    aiTextHistory = aiTextHistory.filter(function (h) { return h.id !== item.id; });
+    if (aiTextGenerated && aiTextGenerated.id === item.id) {
+      aiTextGenerated = null;
+      resetAiTextModelPreview();
+    }
+    renderAiTextHistory();
+    setStatus('已删除历史记录');
+  } catch (e) {
+    console.warn('[studio] 删除文生模型历史失败', e);
+    setStatus('删除历史记录失败，请重试');
+  }
+}
+
+function setupAiTextDialog() {
+  if (!aiTextDialog) return;
+  const closeBtn = document.getElementById('ai-text-dialog-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeAiTextDialog);
+  aiTextDialog.addEventListener('click', function (e) {
+    if (e.target === aiTextDialog) closeAiTextDialog();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && aiTextDialog.classList.contains('is-open')) closeAiTextDialog();
+  });
+  if (aiTextPromptInput) {
+    aiTextPromptInput.addEventListener('input', updateAiTextPromptState);
+    aiTextPromptInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        generateAiTextModel();
+      }
+    });
+  }
+  const genBtn = document.getElementById('btn-ai-text-generate');
+  if (genBtn) genBtn.addEventListener('click', generateAiTextModel);
+  const importBtn = document.getElementById('btn-ai-text-import-board');
+  if (importBtn) importBtn.addEventListener('click', importAiTextModelToBoard);
 }
 
 function createColorGroupElement(group) {
@@ -5483,6 +5898,7 @@ async function boot() {
   setupLibraryDrop();
   setupLibraryDialog();
   setupAiImageDialog();
+  setupAiTextDialog();
   setupHintCard();
   setupStudioSheet();
   const activeHuman = await loadActiveDigitalHuman();

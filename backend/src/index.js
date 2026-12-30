@@ -24,6 +24,7 @@ const printOrdersRoutes = require('./routes/printOrders');
 const customOrdersRoutes = require('./routes/customOrders');
 const addressesRoutes = require('./routes/addresses');
 const imageToModelRoutes = require('./routes/imageToModel');
+const textToModelRoutes = require('./routes/textToModel');
 
 const app = express();
 
@@ -112,6 +113,7 @@ app.use('/api/admin/custom-orders', customOrdersRoutes.adminRouter);
 app.use('/api/addresses', addressesRoutes.publicRouter);
 app.use('/api/admin/addresses', addressesRoutes.adminRouter);
 app.use('/api/image-to-model', imageToModelRoutes);
+app.use('/api/text-to-model', textToModelRoutes);
 app.use('/api/tts', require('./routes/tts'));
 app.use('/api', require('./routes/ai'));
 

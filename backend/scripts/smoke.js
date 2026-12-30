@@ -736,6 +736,64 @@ async function req(method, path, body, token) {
     check('image-to-model history repeat delete 404', r.status === 404, r);
   }
 
+  // AI 文字生模型：配置、生成占位 GLB、下载校验、历史隔离、导入到案板
+  r = await req('GET', '/api/text-to-model/config');
+  check('text-to-model config 200', r.status === 200 && !!r.data.data && !!r.data.data.provider, r.data);
+
+  r = await req('POST', '/api/text-to-model/generate', { prompt: '一只抱元宝的锦鲤花饽饽' });
+  check('text-to-model generate no token 401', r.status === 401, r);
+  r = await req('POST', '/api/text-to-model/generate', { prompt: '' }, utoken);
+  check('text-to-model generate empty prompt 400', r.status === 400, r);
+  r = await req('POST', '/api/text-to-model/generate', { prompt: '一只抱元宝的锦鲤花饽饽' }, utoken);
+  const tgen = r.data && r.data.data;
+  check(
+    'text-to-model generate 200 + prompt + glbUrl',
+    r.status === 200 && !!tgen && /\.glb$/.test(tgen.glbUrl || '') && tgen.prompt === '一只抱元宝的锦鲤花饽饽',
+    r.data
+  );
+  if (tgen && tgen.glbUrl) {
+    const tglbRes = await fetch(tgen.glbUrl);
+    const tglbBuf = Buffer.from(await tglbRes.arrayBuffer());
+    check('text-to-model GLB downloadable + valid magic', tglbRes.ok && tglbBuf.slice(0, 4).toString('ascii') === 'glTF', {
+      status: tglbRes.status,
+      bytes: tglbBuf.length
+    });
+  }
+  r = await req('GET', '/api/text-to-model/history');
+  check('text-to-model history no token 401', r.status === 401, r);
+  r = await req('GET', '/api/text-to-model/history', undefined, utoken);
+  const thist = (r.data && r.data.data) || [];
+  check(
+    'text-to-model history lists generated model',
+    r.status === 200 && thist.some(function (h) { return h.id === tgen.id && h.prompt === '一只抱元宝的锦鲤花饽饽'; }),
+    r.data
+  );
+  r = await req('GET', '/api/text-to-model/history', undefined, btoken);
+  check(
+    'text-to-model history isolated per user',
+    r.status === 200 && !((r.data.data || []).some(function (h) { return h.id === tgen.id; })),
+    r.data
+  );
+  r = await req('DELETE', '/api/text-to-model/history/' + tgen.id, undefined, btoken);
+  check('text-to-model history delete by other user 404', r.status === 404, r);
+
+  r = await req('POST', '/api/text-to-model/import', tgen || {}, utoken);
+  const timported = r.data && r.data.data;
+  check(
+    'text-to-model import 200 + board entry',
+    r.status === 200 && !!timported && timported.enabled === true && /\.glb$/.test(timported.glbUrl || ''),
+    r.data
+  );
+  if (timported && timported.savedToLibrary) {
+    await req('DELETE', '/api/admin/studio-models/' + timported.id, undefined, token);
+  }
+  if (tgen && tgen.id) {
+    r = await req('DELETE', '/api/text-to-model/history/' + tgen.id, undefined, utoken);
+    check('text-to-model history delete 200', r.status === 200, r);
+    r = await req('DELETE', '/api/text-to-model/history/' + tgen.id, undefined, utoken);
+    check('text-to-model history repeat delete 404', r.status === 404, r);
+  }
+
   r = await req('DELETE', '/api/admin/studio-models/' + mid, undefined, token);
   check('model delete 200', r.status === 200, r);
   r = await req('DELETE', '/api/admin/studio-model-categories/' + cid, undefined, token);
