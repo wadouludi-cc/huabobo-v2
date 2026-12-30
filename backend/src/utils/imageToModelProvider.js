@@ -23,12 +23,19 @@ const { createPlaceholderGlb } = require('./glbPlaceholder');
 const MAX_GLB_BYTES = 50 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 120000;
 
+function isTripoProvider() {
+  const forced = String(process.env.IMAGE_TO_MODEL_PROVIDER || '').trim().toLowerCase();
+  if (forced) return forced === 'tripo' || forced === 'tripo3d';
+  return /tripo3d\.(com|ai)/i.test(String(process.env.IMAGE_TO_MODEL_API_URL || ''));
+}
+
 function providerInfo() {
   const url = String(process.env.IMAGE_TO_MODEL_API_URL || '').trim();
+  const tripo = isTripoProvider();
   return {
     configured: !!url,
-    provider: url ? 'external' : 'placeholder',
-    mode: String(process.env.IMAGE_TO_MODEL_REQUEST_MODE || 'multipart').toLowerCase()
+    provider: url ? (tripo ? 'tripo' : 'external') : 'placeholder',
+    mode: tripo ? 'tripo-v3' : String(process.env.IMAGE_TO_MODEL_REQUEST_MODE || 'multipart').toLowerCase()
   };
 }
 
@@ -278,16 +285,209 @@ async function externalGenerate(ctx) {
   return 'external';
 }
 
+/* —— Tripo3D OpenAPI v3 图生模型 —— */
+
+function tripoBaseUrl() {
+  let u = String(process.env.IMAGE_TO_MODEL_API_URL || '').trim().replace(/\/+$/, '');
+  u = u.replace(/\/generation\/image-to-model$/i, '');
+  if (!/\/v\d+$/i.test(u)) u += '/v3';
+  return u;
+}
+
+function tripoTimeoutMs() {
+  const n = parseInt(process.env.IMAGE_TO_MODEL_TIMEOUT_MS, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 600000) : 300000;
+}
+
+function tripoPollIntervalMs() {
+  const n = parseInt(process.env.IMAGE_TO_MODEL_POLL_INTERVAL_MS, 10);
+  return Number.isFinite(n) && n >= 1000 ? Math.min(n, 15000) : 3000;
+}
+
+function tripoError(payload, httpStatus) {
+  const parts = [];
+  if (payload && payload.message) parts.push(String(payload.message));
+  else if (payload && payload.msg) parts.push(String(payload.msg));
+  if (payload && payload.suggestion && String(payload.suggestion) !== String(payload.message || '')) {
+    parts.push(String(payload.suggestion));
+  }
+  if (payload && payload.code !== undefined && payload.code !== null && payload.code !== 0) {
+    parts.push('code=' + payload.code);
+  }
+  if (!parts.length) parts.push('HTTP ' + (httpStatus || 'error'));
+  const err = new Error('图片转模型服务返回错误：' + parts.join('；').slice(0, 240));
+  err.status = 502;
+  return err;
+}
+
+async function fetchFileBuffer(url, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms || 120000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      const err = new Error('下载生成模型失败（HTTP ' + res.status + '）');
+      err.status = 502;
+      throw err;
+    }
+    return Buffer.from(await res.arrayBuffer());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function tripoGenerate(ctx) {
+  const base = tripoBaseUrl();
+  const auth = authHeaders();
+
+  // 1) 上传图片换取 file_token（POST /v3/files，multipart 字段 file）
+  const ext = ctx.mimeType === 'image/png' ? 'png' : ctx.mimeType === 'image/webp' ? 'webp' : 'jpg';
+  const form = new FormData();
+  form.append('file', new Blob([ctx.imageBuffer], { type: ctx.mimeType || 'image/jpeg' }), 'input.' + ext);
+  let upRes;
+  try {
+    upRes = await fetchWithTimeout(base + '/files', { method: 'POST', headers: auth, body: form });
+  } catch (e) {
+    const err = new Error('图片上传到文字转模型服务失败或超时');
+    err.status = 502;
+    throw err;
+  }
+  let upJson = null;
+  try {
+    upJson = await upRes.json();
+  } catch (e) {
+    /* 留空走错误分支 */
+  }
+  if (!upRes.ok || !upJson || (typeof upJson.code === 'number' && upJson.code !== 0)) {
+    throw tripoError(upJson, upRes.status);
+  }
+  const fileToken = upJson.data && upJson.data.file_token ? String(upJson.data.file_token) : '';
+  if (!fileToken) {
+    const err = new Error('图片上传后未返回 file_token');
+    err.status = 502;
+    throw err;
+  }
+
+  // 2) 创建 image-to-model 任务
+  const payload = {
+    input: fileToken,
+    model: String(process.env.IMAGE_TO_MODEL_MODEL || 'v3.5-20261108').trim() || 'v3.5-20261108',
+    texture: true,
+    pbr: true,
+    texture_quality: String(process.env.IMAGE_TO_MODEL_TEXTURE_QUALITY || 'standard').trim() || 'standard'
+  };
+  const faceLimit = parseInt(process.env.IMAGE_TO_MODEL_FACE_LIMIT, 10);
+  if (Number.isFinite(faceLimit) && faceLimit > 0) payload.face_limit = faceLimit;
+  Object.assign(payload, extraBodyJson());
+
+  let res;
+  try {
+    res = await fetchWithTimeout(base + '/generation/image-to-model', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, auth),
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {
+    const err = new Error('图片转模型服务连接失败或超时');
+    err.status = 502;
+    throw err;
+  }
+  let json = null;
+  try {
+    json = await res.json();
+  } catch (e) {
+    /* 留空走错误分支 */
+  }
+  if (!res.ok || !json || (typeof json.code === 'number' && json.code !== 0)) {
+    throw tripoError(json, res.status);
+  }
+  const taskId = json.data && json.data.task_id ? String(json.data.task_id) : '';
+  if (!taskId) {
+    const err = new Error('图片转模型服务未返回 task_id');
+    err.status = 502;
+    throw err;
+  }
+  console.log('[image-to-model] Tripo 任务已创建', taskId);
+
+  // 3) 轮询任务直到成功
+  const interval = tripoPollIntervalMs();
+  const deadline = Date.now() + tripoTimeoutMs();
+  let modelUrl = '';
+  let lastProgress = -1;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, interval));
+    let pollRes;
+    try {
+      pollRes = await fetchWithTimeout(base + '/tasks/' + encodeURIComponent(taskId), {
+        method: 'GET',
+        headers: auth
+      });
+    } catch (e) {
+      const err = new Error('查询图片转模型任务失败或超时');
+      err.status = 502;
+      throw err;
+    }
+    let pollJson = null;
+    try {
+      pollJson = await pollRes.json();
+    } catch (e) {
+      /* 留空走错误分支 */
+    }
+    if (!pollRes.ok || !pollJson || (typeof pollJson.code === 'number' && pollJson.code !== 0)) {
+      throw tripoError(pollJson, pollRes.status);
+    }
+    const data = pollJson.data || {};
+    const status = String(data.status || '').toLowerCase();
+    const progress = Number.isFinite(Number(data.progress)) ? Number(data.progress) : 0;
+    if (progress !== lastProgress) {
+      lastProgress = progress;
+      console.log('[image-to-model] Tripo 任务进度', taskId, status, progress + '%');
+    }
+    if (status === 'success') {
+      const output = data.output || {};
+      modelUrl = String(output.model_url || output.pbr_model || output.base_model || '').trim();
+      if (!modelUrl) {
+        const err = new Error(data.files_expired ? '生成结果已过期，请重新生成' : '图片转模型服务未返回模型地址');
+        err.status = 502;
+        throw err;
+      }
+      break;
+    }
+    if (status === 'failed' || status === 'cancelled' || status === 'banned' || status === 'expired') {
+      const reason = data.error_message || (data.error_code ? '错误码 ' + data.error_code : '') || status;
+      const err = new Error('图片转模型失败：' + String(reason).slice(0, 200));
+      err.status = 502;
+      throw err;
+    }
+  }
+  if (!modelUrl) {
+    const err = new Error('图片转模型超时，请稍后重试');
+    err.status = 504;
+    throw err;
+  }
+
+  // 4) 下载 GLB 到本地并校验
+  const glbBuf = await fetchFileBuffer(modelUrl, 120000);
+  if (!glbBuf.length || glbBuf.length > MAX_GLB_BYTES || glbBuf.slice(0, 4).toString('ascii') !== 'glTF') {
+    const err = new Error('生成结果不是有效的 GLB 模型');
+    err.status = 502;
+    throw err;
+  }
+  fs.writeFileSync(ctx.destGlbPath, glbBuf);
+  return 'tripo';
+}
+
 /**
  * 生成模型到本地 GLB 路径
  * @param {object} ctx { imageBuffer, imageDataUrl, mimeType, sourceImageUrl, name, destGlbPath }
- * @returns {Promise<'placeholder'|'external'>}
+ * @returns {Promise<'placeholder'|'tripo'|'external'>}
  */
 async function generateModelTo(ctx) {
   if (!providerInfo().configured) {
     fs.writeFileSync(ctx.destGlbPath, createPlaceholderGlb(ctx));
     return 'placeholder';
   }
+  if (isTripoProvider()) return tripoGenerate(ctx);
   return externalGenerate(ctx);
 }
 
