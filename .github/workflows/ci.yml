@@ -186,19 +186,20 @@ jobs:
           node-version: 22
       - name: bring up production stack
         run: |
-          # CI runner 在海外：显式用官方源，避免走 compose 默认的国内镜像
-          printf 'DOMAIN=localhost\nPOSTGRES_USER=mydb\nPOSTGRES_DB=mydb\nPOSTGRES_PASSWORD=ci_pass\nJWT_SECRET=ci_secret_0123456789abcdef\nAPT_MIRROR=deb.debian.org\nNPM_REGISTRY=https://registry.npmjs.org\n' > .env
+          # CI runner 在海外：显式用官方源，避免走 compose 默认的国内镜像；
+          # 端口用 18443/18080，避开 GitHub runner 上 80/443 偶发被占用导致 web 起不来
+          printf 'DOMAIN=localhost:18443\nPOSTGRES_USER=mydb\nPOSTGRES_DB=mydb\nPOSTGRES_PASSWORD=ci_pass\nJWT_SECRET=ci_secret_0123456789abcdef\nHTTP_PORT=18080\nHTTPS_PORT=18443\nAPT_MIRROR=deb.debian.org\nNPM_REGISTRY=https://registry.npmjs.org\n' > .env
           docker compose up -d --build
           docker compose ps
       - name: smoke through Caddy (https, full stack)
         run: |
           for i in $(seq 1 36); do
-            if curl -sk https://localhost/api/health | grep -q '"db":"connected"'; then break; fi
+            if curl -sk https://localhost:18443/api/health | grep -q '"db":"connected"'; then break; fi
             sleep 5
           done
-          curl -sk https://localhost/api/health
-          curl -sk https://localhost/ -o /dev/null -w "frontend %{http_code}\n"
-          NODE_TLS_REJECT_UNAUTHORIZED=0 SMOKE_BASE=https://localhost node backend/scripts/smoke.js
+          curl -sk https://localhost:18443/api/health
+          curl -sk https://localhost:18443/ -o /dev/null -w "frontend %{http_code}\n"
+          NODE_TLS_REJECT_UNAUTHORIZED=0 SMOKE_BASE=https://localhost:18443 node backend/scripts/smoke.js
       - name: dump logs on failure
         if: failure()
         run: docker compose logs --tail=200

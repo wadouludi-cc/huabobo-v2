@@ -86,8 +86,9 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      # 默认生产 80/443；CI 可用 HTTP_PORT/HTTPS_PORT 换高位端口，避开 runner 端口占用
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
     environment:
       DOMAIN: ${DOMAIN:?请在 .env 设置 DOMAIN}
     volumes:
