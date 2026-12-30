@@ -186,7 +186,8 @@ jobs:
           node-version: 22
       - name: bring up production stack
         run: |
-          printf 'DOMAIN=localhost\nPOSTGRES_USER=mydb\nPOSTGRES_DB=mydb\nPOSTGRES_PASSWORD=ci_pass\nJWT_SECRET=ci_secret_0123456789abcdef\n' > .env
+          # CI runner 在海外：显式用官方源，避免走 compose 默认的国内镜像
+          printf 'DOMAIN=localhost\nPOSTGRES_USER=mydb\nPOSTGRES_DB=mydb\nPOSTGRES_PASSWORD=ci_pass\nJWT_SECRET=ci_secret_0123456789abcdef\nAPT_MIRROR=deb.debian.org\nNPM_REGISTRY=https://registry.npmjs.org\n' > .env
           docker compose up -d --build
           docker compose ps
       - name: smoke through Caddy (https, full stack)
