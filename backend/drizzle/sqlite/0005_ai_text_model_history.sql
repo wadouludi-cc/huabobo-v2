@@ -4,6 +4,7 @@ CREATE TABLE `ai_text_models` (
 	`prompt` text DEFAULT '' NOT NULL,
 	`name` text DEFAULT 'AI文生花饽饽' NOT NULL,
 	`glb_url` text NOT NULL,
+	`preview_url` text DEFAULT '' NOT NULL,
 	`provider` text DEFAULT 'placeholder' NOT NULL,
 	`is_placeholder` integer DEFAULT 0 NOT NULL,
 	`created_at` integer NOT NULL,

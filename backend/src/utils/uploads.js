@@ -18,7 +18,8 @@ const UPLOAD_SUBDIRS = [
   'digital-humans/thumbs',
   'image-to-model/sources',
   'image-to-model/models',
-  'text-to-model/models'
+  'text-to-model/models',
+  'text-to-model/previews'
 ];
 
 function ensureUploadDirs(uploadDir) {

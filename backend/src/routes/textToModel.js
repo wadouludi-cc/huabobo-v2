@@ -24,6 +24,7 @@ const { providerInfo, generateModelTo } = require('../utils/textToModelProvider'
 
 const router = express.Router();
 const MODEL_SUBDIR = 'text-to-model/models';
+const PREVIEW_SUBDIR = 'text-to-model/previews';
 const MAX_PROMPT_LENGTH = 500;
 /** 库里历史分类名可能是「AI文生模型」或管理员改过的「AI文字生模型」，两种都兼容 */
 const TEXT_CATEGORY_NAMES = ['AI文字生模型', 'AI文生模型'];
@@ -61,8 +62,16 @@ router.post(
     const destGlbPath = path.join(modelDir, id + '.glb');
 
     const name = String(body.name || defaultNameFromPrompt(prompt)).trim().slice(0, 60) || 'AI文生花饽饽';
-    const provider = await generateModelTo({ id, name, prompt, destGlbPath });
+    const result = await generateModelTo({ id, name, prompt, destGlbPath });
+    const provider = result.provider || 'placeholder';
     const isPlaceholder = provider === 'placeholder';
+    let previewRel = '';
+    if (result.preview && result.preview.buffer && result.preview.buffer.length) {
+      const previewDir = ensureDir(path.join(config.uploadDir, PREVIEW_SUBDIR));
+      const previewFile = id + (result.preview.ext || '.webp');
+      fs.writeFileSync(path.join(previewDir, previewFile), result.preview.buffer);
+      previewRel = '/uploads/' + PREVIEW_SUBDIR + '/' + previewFile;
+    }
     const now = nowMs();
 
     if (dbm.isDbReady()) {
@@ -73,6 +82,7 @@ router.post(
           prompt,
           name,
           glbUrl: modelRel,
+          previewUrl: previewRel,
           provider,
           isPlaceholder,
           createdAt: now,
@@ -90,6 +100,7 @@ router.post(
         name,
         prompt,
         glbUrl: publicUrl(modelRel),
+        previewUrl: previewRel ? publicUrl(previewRel) : '',
         provider,
         isPlaceholder,
         status: 'done',
@@ -122,6 +133,7 @@ router.get(
           name: row.name,
           prompt: row.prompt || '',
           glbUrl: publicUrl(row.glbUrl),
+          previewUrl: row.previewUrl ? publicUrl(row.previewUrl) : '',
           provider: row.provider,
           isPlaceholder: !!row.isPlaceholder,
           status: 'done',
@@ -195,6 +207,18 @@ router.post(
       }
     }
 
+    let previewRel = '';
+    try {
+      const recs = await dbm.db
+        .select()
+        .from(dbm.schema.aiTextModels)
+        .where(and(eq(dbm.schema.aiTextModels.id, match[1]), eq(dbm.schema.aiTextModels.userId, req.userId)))
+        .limit(1);
+      if (recs[0] && recs[0].previewUrl) previewRel = recs[0].previewUrl;
+    } catch (e) {
+      /* 预览图可选，忽略查询失败 */
+    }
+
     let finalId = String(body.id || newId()).replace(/[^\w-]/g, '') || newId();
     let savedToLibrary = false;
     if (category) {
@@ -204,7 +228,7 @@ router.post(
         name,
         desc: 'AI 文生模型生成',
         glbUrl: match[0],
-        thumbnail: '',
+        thumbnail: previewRel,
         categoryId: category.id,
         categoryIds: JSON.stringify([category.id]),
         sortOrder: 0,
@@ -227,7 +251,7 @@ router.post(
         type: 'glb',
         enabled: true,
         glbUrl: publicUrl(match[0]),
-        thumbnail: '',
+        thumbnail: previewRel ? publicUrl(previewRel) : '',
         categoryId: category ? category.id : '',
         savedToLibrary,
         provider: body.provider || providerInfo().provider

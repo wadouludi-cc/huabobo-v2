@@ -298,6 +298,7 @@ const aiTextModels = sqliteTable(
     prompt: text('prompt').notNull().default(''),
     name: text('name').notNull().default('AI文生花饽饽'),
     glbUrl: text('glb_url').notNull(),
+    previewUrl: text('preview_url').notNull().default(''),
     provider: text('provider').notNull().default('placeholder'),
     isPlaceholder: integer('is_placeholder', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'number' }).notNull(),

@@ -297,6 +297,7 @@ const aiTextModels = pgTable(
     prompt: text('prompt').notNull().default(''),
     name: text('name').notNull().default('AI文生花饽饽'),
     glbUrl: text('glb_url').notNull(),
+    previewUrl: text('preview_url').notNull().default(''),
     provider: text('provider').notNull().default('placeholder'),
     isPlaceholder: boolean('is_placeholder').notNull().default(false),
     createdAt: bigint('created_at', { mode: 'number' }).notNull(),

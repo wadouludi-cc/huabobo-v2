@@ -2121,10 +2121,19 @@ function renderAiTextHistory() {
 
     const top = document.createElement('div');
     top.className = 'studio-ai-history-card__top';
-    const thumb = document.createElement('div');
-    thumb.className = 'studio-ai-history-card__thumb studio-ai-history-card__thumb--empty';
-    thumb.innerHTML = '<i data-lucide="type"></i>';
-    top.appendChild(thumb);
+    if (item.previewUrl) {
+      const thumb = document.createElement('img');
+      thumb.className = 'studio-ai-history-card__thumb';
+      thumb.src = item.previewUrl;
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      top.appendChild(thumb);
+    } else {
+      const thumb = document.createElement('div');
+      thumb.className = 'studio-ai-history-card__thumb studio-ai-history-card__thumb--empty';
+      thumb.innerHTML = '<i data-lucide="type"></i>';
+      top.appendChild(thumb);
+    }
 
     const meta = document.createElement('div');
     meta.className = 'studio-ai-history-card__meta';
